@@ -1,0 +1,101 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { TenantPrismaService } from '../prisma/tenant-prisma.service';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+import { writeFile, unlink } from 'fs/promises';
+import { join } from 'path';
+
+const execAsync = promisify(exec);
+
+@Injectable()
+export class DatabaseService {
+  private readonly logger = new Logger(DatabaseService.name);
+  
+  constructor(
+    private prisma: PrismaService,
+    private tenantPrisma: TenantPrismaService,
+  ) {}
+
+  /**
+   * Crea una nueva base de datos para un cliente recién registrado
+   */
+  async createClientDatabase(clientId: number): Promise<string> {
+    try {
+      // 1. Obtener la información del cliente
+      const client = await this.prisma.client.findUnique({
+        where: { id: clientId },
+      });
+
+      if (!client) {
+        throw new Error(`Cliente con ID ${clientId} no encontrado`);
+      }
+
+      // 2. Generar nombres para la base de datos
+      const dbName = `allies_client_${clientId}`;
+      const dbUser = `allies_user_${clientId}`;
+      const dbPassword = this.generateSecurePassword(16);
+
+      this.logger.log(`Creando base de datos ${dbName} para cliente ${client.name}`);
+
+      // 3. Crear la base de datos y usuario usando MySQL
+      const createDbCommand = `
+        mysql -u${process.env.DB_ROOT_USER} -p${process.env.DB_ROOT_PASSWORD} -e "
+        CREATE DATABASE IF NOT EXISTS ${dbName};
+        CREATE USER IF NOT EXISTS '${dbUser}'@'localhost' IDENTIFIED BY '${dbPassword}';
+        GRANT ALL PRIVILEGES ON ${dbName}.* TO '${dbUser}'@'localhost';
+        FLUSH PRIVILEGES;"
+      `;
+
+      await execAsync(createDbCommand);
+
+      // 4. Construir la URL de conexión
+      const connectionUrl = `mysql://${dbUser}:${dbPassword}@localhost:3306/${dbName}`;
+
+      // 5. Guardar archivo .env temporal para migración
+      const tempEnvPath = join(process.cwd(), '.env.tenant.tmp');
+      await writeFile(tempEnvPath, `DATABASE_CLIENT_URL="${connectionUrl}"`);
+
+      try {
+        // 6. Ejecutar migración con el esquema del cliente
+        this.logger.log(`Aplicando migraciones a la base de datos ${dbName}`);
+        
+        await execAsync(
+          `DATABASE_CLIENT_URL="${connectionUrl}" npx prisma db push --schema=./prisma/client/schema.client.prisma`,
+        );
+
+        // 7. Actualizar la información del cliente
+        await this.prisma.client.update({
+          where: { id: clientId },
+          data: {
+            url_db: connectionUrl,
+            db_name: dbName,
+            db_user: dbUser,
+            db_status: 'ACTIVE',
+          },
+        });
+
+        this.logger.log(`Base de datos ${dbName} creada exitosamente`);
+        return connectionUrl;
+      } finally {
+        // Limpiar archivo temporal
+        await unlink(tempEnvPath).catch(() => {});
+      }
+    } catch (error) {
+      this.logger.error(`Error al crear la base de datos del cliente: ${error.message}`);
+      throw new Error(`No se pudo crear la base de datos: ${error.message}`);
+    }
+  }
+
+  /**
+   * Genera una contraseña segura aleatoria
+   */
+  private generateSecurePassword(length: number): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+';
+    let password = '';
+    for (let i = 0; i < length; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
+  }
+}

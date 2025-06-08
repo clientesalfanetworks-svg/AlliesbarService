@@ -1,0 +1,122 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Super {
+  id                        Int            @id @default(autoincrement())
+  name                      String
+  username                  String         @unique
+  password                  String
+  code_country              String
+  whatsapp_personal         String         @unique
+  email_personal            String         @unique
+  byometric_key             String         @unique
+  whatsapp_attention_client String         @unique
+  email_contact             String         @unique
+  client                    Client[]
+  Notification              Notification[]
+  cretedAt                  DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
+}
+
+model Bottle {
+  id              Int            @id @default(autoincrement())
+  name            String
+  type            TypeBottle
+  category        CategoryBottle
+  brand           String
+  color           Color
+  milliliters     Float
+  height          Int
+  countryOfOrigin String
+  manufacture     String
+  barcode         String         @unique
+  QRCode          String         @unique
+  productionDate  DateTime
+  photo           String
+  cost            Int
+  container       String
+  retailPrice     Int
+  cretedAt        DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Client {
+  id             Int      @id @default(autoincrement())
+  name           String
+  email          String   @unique
+  country_code   String
+  whatsapp       String   @unique
+  address        String
+  logo           String
+  username       String   @unique
+  password       String
+  license        String   @unique
+  validity_date  DateTime @db.Date
+  validity_time  String
+  method_payment String
+  date_payment   DateTime @db.Date
+  city           String
+
+  url_db      String?   @unique
+  db_name     String?   @unique
+  db_user     String?   @unique
+  db_status   DbStatus? @default(ACTIVE)
+
+  //informacion de sincronizacion
+  last_bottle_sync DateTime?
+
+  id_super Int
+  super    Super @relation(fields: [id_super], references: [id])
+  cretedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        Int                @id @default(autoincrement())
+  message   String
+  createdAt DateTime           @default(now())
+  status    StatusNotification
+  id_super  Int
+  super     Super              @relation(fields: [id_super], references: [id])
+}
+
+enum StatusNotification {
+  UNREAD
+  READ
+}
+
+enum Color {
+  BLACK
+  WHITHE
+}
+
+enum CategoryBottle {
+  WHISKEY
+  TEQUILA
+  VODKA
+}
+
+enum TypeBottle {
+  DARK_BEER
+  RED_WINE
+  TAMARIND_VODKA
+}
+
+enum DbStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+  PENDING
+}

@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -10,12 +11,12 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
-  ) {}
+  ) { }
 
   /**
    * Crea un nuevo usuario en la base de datos del cliente
    */
-  async create(createUserDto: CreateUserDto, clientId: number) {
+  async create(createUserDto: CreateUserDto, clientId: number): Promise<any> {
     try {
       // 1. Obtener información del cliente
       const client = await this.prisma.client.findUnique({
@@ -36,6 +37,11 @@ export class UsersService {
         clientId,
       );
 
+      let hashedPassword;
+      if (createUserDto.password) {
+        hashedPassword = await bcrypt.hash(createUserDto.password, 10);
+      }
+
       // 3. Crear el usuario en la BD del cliente
       const newUser = await tenantDb.user.create({
         data: {
@@ -51,6 +57,8 @@ export class UsersService {
           blood_type: createUserDto.blood_type || 'No especificado',
           emergency_number: createUserDto.emergency_number || 'No especificado',
           id_type_user: parseInt(createUserDto.id_type_user),
+          password: hashedPassword,
+          client_id: clientId,
         },
       });
 
@@ -65,7 +73,7 @@ export class UsersService {
   /**
    * Obtiene todos los usuarios de la base de datos del cliente
    */
-  async findAll(clientId: number) {
+  async findAll(clientId: number): Promise<any[]> {
     try {
       // 1. Obtener información del cliente
       const client = await this.prisma.client.findUnique({

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaClient } from '.prisma/client-tenant';
+import { PrismaClient } from '../../prisma/node_modules/.prisma/client-tenant';
 
 @Injectable()
 export class TenantPrismaService {

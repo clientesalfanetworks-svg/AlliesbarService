@@ -2,6 +2,8 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DatabaseService } from '../database/database.service';
 import { CreateClientDto } from './dto/create-client.dto';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class ClientService {
@@ -10,7 +12,7 @@ export class ClientService {
   constructor(
     private prisma: PrismaService,
     private databaseService: DatabaseService,
-  ) {}
+  ) { }
 
   /**
    * Crea un nuevo cliente con su propia base de datos
@@ -19,6 +21,8 @@ export class ClientService {
     try {
       // 1. Generar licencia única
       const license = this.generateLicense(createClientDto.name);
+
+      const hashedPassword = await bcrypt.hash(createClientDto.password, 10);
 
       // 2. Crear el cliente en la base de datos principal
       const client = await this.prisma.client.create({
@@ -30,7 +34,7 @@ export class ClientService {
           address: createClientDto.address,
           logo: createClientDto.logo || 'default-logo.png',
           username: createClientDto.username,
-          password: createClientDto.password, // Debería encriptarse
+          password: hashedPassword,
           license,
           validity_date: new Date(createClientDto.validity_date),
           validity_time: createClientDto.validity_time || '23:59:59',
@@ -62,7 +66,65 @@ export class ClientService {
       });
     } catch (error) {
       this.logger.error(`Error al crear cliente: ${error.message}`);
+
+      // Verificar si es un error de duplicado en email
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        // Verificar específicamente si es el email
+        if (error.meta?.target === 'Client_email_key' ||
+          (Array.isArray(error.meta?.target) && error.meta.target.includes('email'))) {
+          return { message: 'Ya existe un cliente con el mismo email', status: 409 };
+        }
+
+        // Para otros campos duplicados
+        let fieldName = 'campo';
+
+        // Extraer nombre del campo de la restricción
+        if (typeof error.meta?.target === 'string') {
+          // Si es un string como "Client_email_key"
+          const parts = error.meta.target.split('_');
+          if (parts.length > 1) {
+            fieldName = parts[1]; // Tomar la parte después del primer underscore
+          }
+        } else if (Array.isArray(error.meta?.target)) {
+          // Si es un array
+          fieldName = error.meta.target[0] || 'campo';
+        }
+
+        return { message: `Ya existe un cliente con el mismo ${fieldName}`, status: 409 };
+      }
       throw error;
+    }
+  }
+
+  async findAll() {
+    try {
+      const response = await this.prisma.client.findMany()
+      if (!response || response.length === 0) {
+        return { message: 'No se encontraron clientes', status: 404 };
+      }
+      return response;
+    } catch (error) {
+      console.error(`Error al obtener clientes: ${error.message}`);
+      throw new Error('No se pudieron obtener los clientes');
+    }
+  }
+
+  async findOne(id: number) {
+    try {
+      const response = await this.prisma.client.findUnique({
+        where: { id },
+      })
+      if (!response) {
+        return { message: 'Cliente no encontrado', status: 404 };
+      }
+      return response;
+    } catch (error) {
+      console.error(`Error al obtener cliente: ${error.message}`);
+      throw new Error(`No se pudo obtener el cliente con ID ${id}`);
+
     }
   }
 

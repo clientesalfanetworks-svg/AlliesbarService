@@ -1,10 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
+import { UsersService } from '../user/user.service';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import { writeFile, unlink } from 'fs/promises';
 import { join } from 'path';
+import { Status } from 'src/user/dto/create-user.dto';
 
 const execAsync = promisify(exec);
 
@@ -15,6 +17,7 @@ export class DatabaseService {
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
+    private usersService: UsersService, // Inyectar el servicio de usuarios
   ) {}
 
   /**
@@ -64,7 +67,7 @@ export class DatabaseService {
           `DATABASE_CLIENT_URL="${connectionUrl}" npx prisma db push --schema=./prisma/client/schema.client.prisma`,
         );
 
-        // 7. Actualizar la información del cliente
+        // 7. Actualizar la información del cliente con la URL de conexión
         await this.prisma.client.update({
           where: { id: clientId },
           data: {
@@ -74,8 +77,34 @@ export class DatabaseService {
             db_status: 'ACTIVE',
           },
         });
+        
+        // 8. Crear tipo de usuario ADMIN en la base de datos del cliente
+        const tenantDb = await this.tenantPrisma.getTenantConnection(connectionUrl, clientId);
+        const adminType = await tenantDb.typeUser.create({
+          data: {
+            type: 'ADMIN',
+          },
+        });
+        
+        // 9. Usar el servicio de usuarios para crear el usuario administrador
+        await this.usersService.create({
+          name: client.name,
+          lastName: 'Admin',
+          email: client.email,
+          password: "root1234",
+          post: 'Administrador',
+          status: Status.ACTIVE,
+          employe_number: 'ADMIN-001',
+          whatsapp: client.whatsapp || '',
+          byometric_key: `ADMIN-${Date.now()}`,
+          address: 'Dirección principal',
+          blood_type: 'No especificado',
+          emergency_number: 'No especificado',
+          id_type_user: adminType.id.toString(),
+          client_id: clientId,
+        }, clientId);
 
-        this.logger.log(`Base de datos ${dbName} creada exitosamente`);
+        this.logger.log(`Base de datos ${dbName} creada exitosamente con usuario administrador`);
         return connectionUrl;
       } finally {
         // Limpiar archivo temporal
@@ -83,6 +112,17 @@ export class DatabaseService {
       }
     } catch (error) {
       this.logger.error(`Error al crear la base de datos del cliente: ${error.message}`);
+      
+      // Actualizar estado si hay error
+      try {
+        await this.prisma.client.update({
+          where: { id: clientId },
+          data: { db_status: 'SUSPENDED' },
+        });
+      } catch (updateError) {
+        this.logger.error(`Error al actualizar estado del cliente: ${updateError.message}`);
+      }
+      
       throw new Error(`No se pudo crear la base de datos: ${error.message}`);
     }
   }

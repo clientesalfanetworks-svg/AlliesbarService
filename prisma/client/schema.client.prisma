@@ -14,7 +14,6 @@ datasource db {
   url      = env("DATABASE_CLIENT_URL")
 }
 
-
 model User {
   id               Int             @id @default(autoincrement())
   name             String
@@ -26,6 +25,8 @@ model User {
   whatsapp         String          @unique
   byometric_key    String          @unique
   address          String
+  password         String
+  client_id        Int
   blood_type       String
   emergency_number String
   id_type_user     Int
@@ -47,7 +48,7 @@ model TypeUser {
 }
 
 model BottleClient {
-  id              Int            @id @default(autoincrement())
+  id              Int                  @id @default(autoincrement())
   name            String
   type            TypeBottleClient
   category        CategoryBottleClient
@@ -57,22 +58,22 @@ model BottleClient {
   height          Int
   countryOfOrigin String
   manufacture     String
-  barcode         String         @unique
-  QRCode          String         @unique
+  barcode         String               @unique
+  QRCode          String               @unique
   productionDate  DateTime
   photo           String
   cost            Int
   container       String
   retailPrice     Int
   id_user         Int
-  user            User           @relation(fields: [id_user], references: [id])
+  user            User                 @relation(fields: [id_user], references: [id])
   Inventory       Inventory[]
   BottleLabel     BottleLabel[]
   Count           Count[]
 }
 
 model BottleLabel {
-  id        Int    @id @default(autoincrement())
+  id        Int          @id @default(autoincrement())
   client    String
   QR        String
   id_bottle Int
@@ -90,7 +91,7 @@ model Permission {
 model Inventory {
   id              Int               @id @default(autoincrement())
   id_bottle       Int
-  bottle          BottleClient            @relation(fields: [id_bottle], references: [id])
+  bottle          BottleClient      @relation(fields: [id_bottle], references: [id])
   lastUseML       Float
   remainingML     Float
   status          StatusInventory
@@ -132,7 +133,6 @@ model TypeStation {
   BottlesStations BottlesStations[]
   Sale            Sale[]
 }
-
 
 model Event {
   id              Int               @id @default(autoincrement())
@@ -239,25 +239,25 @@ model Configuration {
 }
 
 model Count {
-  id             Int         @id @default(autoincrement())
+  id             Int          @id @default(autoincrement())
   id_botella     Int
-  bottle         BottleClient      @relation(fields: [id_botella], references: [id])
+  bottle         BottleClient @relation(fields: [id_botella], references: [id])
   number_bottles Int
-  update_at      DateTime    @default(now())
+  update_at      DateTime     @default(now())
   status         StatusCount
 }
 
 model Activity {
-  id        Int    @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   concept   String
   action    String
   createdAt DateTime @default(now())
 }
 
 model NotificationClient {
-  id        Int                @id @default(autoincrement())
+  id        Int                      @id @default(autoincrement())
   message   String
-  createdAt DateTime           @default(now())
+  createdAt DateTime                 @default(now())
   status    StatusNotificationClient
 }
 

@@ -5,11 +5,13 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { PrismaModule } from '../prisma/prisma.module';
+import { SuperUserModule } from 'src/super-user/super-user.module';
 
 @Module({
   imports: [
     PrismaModule,
     PassportModule,
+    SuperUserModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'alliesbar-secret-key',
       signOptions: { expiresIn: '8h' },
@@ -17,6 +19,6 @@ import { PrismaModule } from '../prisma/prisma.module';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],
-  exports: [AuthService],
+  exports: [AuthService, JwtModule],
 })
 export class AuthModule {}

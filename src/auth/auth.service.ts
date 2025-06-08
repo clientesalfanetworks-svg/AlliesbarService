@@ -2,8 +2,9 @@ import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
-import { LoginDto } from './dto/create-auth.dto';
+import { LoginDto, LoginSuperDto } from './dto/create-auth.dto';
 import * as bcrypt from 'bcrypt';
+import { SuperUserService } from 'src/super-user/super-user.service';
 
 @Injectable()
 export class AuthService {
@@ -13,82 +14,87 @@ export class AuthService {
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
     private jwtService: JwtService,
-  ) {}
+    private superUserService: SuperUserService,
+  ) { }
 
   /**
    * Autenticación de usuario en la base de datos del cliente
    */
   async login(loginDto: LoginDto) {
     try {
-      // 1. Obtener información del cliente
-      const client = await this.prisma.client.findUnique({
-        where: { id: Number(loginDto.clientId) },
+      // 1. Buscar el usuario por email directamente para determinar el cliente
+      // Primero necesitamos buscar en todas las bases de datos de clientes
+      const allClients = await this.prisma.client.findMany({
+        where: {
+          db_status: 'ACTIVE'
+        },
         select: {
           id: true,
           name: true,
           url_db: true,
-          db_status: true,
-        },
+        }
       });
 
-      if (!client) {
-        throw new UnauthorizedException('Cliente no encontrado');
+      let foundUser: any = null;
+      let clientInfo: any = null;
+
+      // Buscar el usuario en cada base de datos de cliente
+      for (const client of allClients) {
+        if (!client.url_db) continue;
+
+        try {
+          const tenantDb = await this.tenantPrisma.getTenantConnection(
+            client.url_db as string,
+            client.id,
+          );
+
+          // Buscar usuario por email
+          const user = await tenantDb.user.findUnique({
+            where: { email: loginDto.email },
+            include: { typeUser: true },
+          });
+          
+          if (user) {
+            // Verificar la contraseña
+            if (user && 'password' in user && await bcrypt.compare(loginDto.password, user.password as string)) {
+              foundUser = user;
+              clientInfo = client;
+              break;
+            }
+          }
+        } catch (err) {
+          this.logger.warn(`Error buscando usuario en cliente ${client.id}: ${err.message}`);
+          continue;
+        }
       }
 
-      if (client.db_status !== 'ACTIVE') {
-        throw new UnauthorizedException(`Base de datos de cliente no disponible: ${client.db_status}`);
-      }
-
-      // 2. Conectar a la base de datos del cliente
-      if (!client.url_db) {
-        throw new UnauthorizedException('La URL de la base de datos del cliente no está configurada');
-      }
-      const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string,
-        client.id,
-      );
-
-      // 3. Buscar el usuario en la base de datos del cliente
-      const user = await tenantDb.user.findUnique({
-        where: { email: loginDto.email },
-        include: { typeUser: true },
-      });
-
-      if (!user) {
+      if (!foundUser || !clientInfo) {
         throw new UnauthorizedException('Credenciales inválidas');
       }
 
-      // 4. Verificar contraseña (asumiendo que se implementará más adelante)
-      // En un entorno real, verificaríamos la contraseña con bcrypt
-      // const isPasswordValid = await bcrypt.compare(loginDto.password, user.password);
-      // if (!isPasswordValid) {
-      //   throw new UnauthorizedException('Credenciales inválidas');
-      // }
-      
-      // Por ahora, para pruebas, consideramos válida cualquier contraseña
-      this.logger.log(`Usuario ${user.email} autenticado en cliente ${client.name}`);
-
       // 5. Generar token JWT
       const payload = {
-        sub: user.id,
-        email: user.email,
-        name: `${user.name} ${user.lastName}`,
-        role: user.typeUser.type,
-        clientId: client.id,
+        sub: foundUser.id,
+        email: foundUser.email,
+        name: `${foundUser.name} ${foundUser.lastName}`,
+        role: foundUser.typeUser.type,
+        clientId: clientInfo.id,
       };
+
+      this.logger.log(`Usuario ${foundUser.email} autenticado en cliente ${clientInfo.name}`);
 
       return {
         access_token: this.jwtService.sign(payload),
         user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          lastName: user.lastName,
-          role: user.typeUser.type,
+          id: foundUser.id,
+          email: foundUser.email,
+          name: foundUser.name,
+          lastName: foundUser.lastName,
+          role: foundUser.typeUser.type,
         },
         client: {
-          id: client.id,
-          name: client.name,
+          id: clientInfo.id,
+          name: clientInfo.name,
         },
       };
     } catch (error) {
@@ -96,4 +102,47 @@ export class AuthService {
       throw error;
     }
   }
+  /**
+    * Autenticación para super usuarios (administradores del sistema)
+    */
+  async loginSuper(loginSuperDto: LoginSuperDto) {
+    try {
+      // Validar credenciales usando el servicio de super usuarios
+      const superUser = await this.superUserService.validateSuperUser(
+        loginSuperDto.email,
+        loginSuperDto.password
+      );
+
+      console.log('Super User:', superUser);
+
+      if (!superUser) {
+        throw new UnauthorizedException('Credenciales inválidas');
+      }
+
+      // Generar token JWT
+      const payload = {
+        sub: superUser.id,
+        email_personal: superUser.email_personal,
+        name: superUser.name,
+        role: 'SUPER_ADMIN', // Rol fijo para super usuarios
+        isSuperAdmin: true,  // Flag para identificar super usuarios
+      };
+
+      this.logger.log(`Super Admin ${superUser.email_personal} autenticado`);
+
+      return {
+        access_token: this.jwtService.sign(payload),
+        user: {
+          id: superUser.id,
+          email: superUser.email_personal,
+          name: superUser.name,
+          role: 'SUPER_ADMIN',
+        },
+      };
+    } catch (error) {
+      this.logger.error(`Error de autenticación de super usuario: ${error.message}`);
+      throw error;
+    }
+  }
+
 }

@@ -113,8 +113,6 @@ export class AuthService {
         loginSuperDto.password
       );
 
-      console.log('Super User:', superUser);
-
       if (!superUser) {
         throw new UnauthorizedException('Credenciales inválidas');
       }

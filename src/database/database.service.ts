@@ -17,7 +17,7 @@ export class DatabaseService {
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
-    private usersService: UsersService, // Inyectar el servicio de usuarios
+    private usersService: UsersService,
   ) {}
 
   /**
@@ -37,7 +37,8 @@ export class DatabaseService {
       // 2. Generar nombres para la base de datos
       const dbName = `allies_client_${clientId}`;
       const dbUser = `allies_user_${clientId}`;
-      const dbPassword = this.generateSecurePassword(16);
+      // Generar contraseña compatible con URLs
+      const dbPassword = this.generateDatabasePassword(16);
 
       this.logger.log(`Creando base de datos ${dbName} para cliente ${client.name}`);
 
@@ -52,20 +53,30 @@ export class DatabaseService {
 
       await execAsync(createDbCommand);
 
-      // 4. Construir la URL de conexión
-      const connectionUrl = `mysql://${dbUser}:${dbPassword}@localhost:3306/${dbName}`;
+      // 4. Construir la URL de conexión con codificación adecuada
+      const encodedPassword = encodeURIComponent(dbPassword);
+      const connectionUrl = `mysql://${dbUser}:${encodedPassword}@localhost:3306/${dbName}`;
 
       // 5. Guardar archivo .env temporal para migración
       const tempEnvPath = join(process.cwd(), '.env.tenant.tmp');
       await writeFile(tempEnvPath, `DATABASE_CLIENT_URL="${connectionUrl}"`);
 
       try {
-        // 6. Ejecutar migración con el esquema del cliente
+        // 6. Ejecutar migración con el esquema del cliente con manejo de errores mejorado
         this.logger.log(`Aplicando migraciones a la base de datos ${dbName}`);
         
-        await execAsync(
-          `DATABASE_CLIENT_URL="${connectionUrl}" npx prisma db push --schema=./prisma/client/schema.client.prisma`,
-        );
+        try {
+          await execAsync(
+            `DATABASE_CLIENT_URL="${connectionUrl}" npx prisma db push --schema=./prisma/client/schema.client.prisma`,
+          );
+        } catch (migrationError) {
+          this.logger.error(`Error al aplicar migraciones: ${migrationError.message}`);
+          // Intentar nuevamente con contraseña explícitamente escapada
+          const quotedConnectionUrl = `mysql://${dbUser}:"${dbPassword.replace(/"/g, '\\"')}"@localhost:3306/${dbName}`;
+          await execAsync(
+            `DATABASE_CLIENT_URL="${quotedConnectionUrl}" npx prisma db push --schema=./prisma/client/schema.client.prisma`,
+          );
+        }
 
         // 7. Actualizar la información del cliente con la URL de conexión
         await this.prisma.client.update({
@@ -82,7 +93,7 @@ export class DatabaseService {
         const tenantDb = await this.tenantPrisma.getTenantConnection(connectionUrl, clientId);
         const adminType = await tenantDb.typeUser.create({
           data: {
-            type: 'ADMIN',
+            type: 'SUPER_ADMIN',
           },
         });
         
@@ -91,7 +102,7 @@ export class DatabaseService {
           name: client.name,
           lastName: 'Admin',
           email: client.email,
-          password: "root1234",
+          password: "root1234", // Contraseña predeterminada simple
           post: 'Administrador',
           status: Status.ACTIVE,
           employe_number: 'ADMIN-001',
@@ -128,14 +139,25 @@ export class DatabaseService {
   }
 
   /**
-   * Genera una contraseña segura aleatoria
+   * Genera una contraseña segura compatible con URLs para bases de datos
+   * Evita caracteres problemáticos para conexiones de bases de datos
    */
-  private generateSecurePassword(length: number): string {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+';
+  private generateDatabasePassword(length: number): string {
+    // Caracteres seguros que no causan problemas en URLs de conexión
+    const safeChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._';
     let password = '';
-    for (let i = 0; i < length; i++) {
-      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    
+    // Asegurar que la contraseña tenga al menos un caracter de cada tipo
+    password += safeChars.charAt(Math.floor(Math.random() * 26)); // Mayúscula
+    password += safeChars.charAt(Math.floor(Math.random() * 26) + 26); // Minúscula
+    password += safeChars.charAt(Math.floor(Math.random() * 10) + 52); // Número
+    
+    // Completar el resto de la contraseña
+    for (let i = password.length; i < length; i++) {
+      password += safeChars.charAt(Math.floor(Math.random() * safeChars.length));
     }
-    return password;
+    
+    // Mezclar los caracteres para evitar un patrón predecible
+    return password.split('').sort(() => 0.5 - Math.random()).join('');
   }
 }

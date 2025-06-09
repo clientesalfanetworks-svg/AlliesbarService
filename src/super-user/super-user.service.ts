@@ -161,7 +161,6 @@ export class SuperUserService {
     const superUser = await this.prisma.super.findUnique({
       where: { email_personal },
     });
-    console.log('Validating super user:', superUser);
     if (!superUser) {
       return null;
     }

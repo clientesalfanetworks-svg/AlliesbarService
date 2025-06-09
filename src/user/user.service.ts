@@ -1,8 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
+import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
@@ -25,12 +26,12 @@ export class UsersService {
       });
 
       if (!client) {
-        throw new NotFoundException(`Cliente con ID ${clientId} no encontrado`);
+        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
       }
 
       // 2. Conectar a la base de datos del cliente
       if (!client.url_db) {
-        throw new NotFoundException(`El cliente con ID ${clientId} no tiene una URL de base de datos válida`);
+        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
       }
       const tenantDb = await this.tenantPrisma.getTenantConnection(
         client.url_db as string,
@@ -66,6 +67,81 @@ export class UsersService {
       return newUser;
     } catch (error) {
       this.logger.error(`Error al crear usuario: ${error.message}`);
+      // Mejor verificación de errores de Prisma
+      if (error.code === 'P2002') {
+        // Verificar la restricción específica usando una cadena
+        const target = typeof error.meta?.target === 'string'
+          ? error.meta.target
+          : Array.isArray(error.meta?.target)
+            ? error.meta.target.join(',')
+            : 'campo desconocido';
+
+        // Verificar si es restricción de email
+        if (target.includes('email')) {
+          return {
+            message: 'Ya existe un usuario con el mismo email',
+            status: 409,
+          };
+        }
+
+        // Para otros campos duplicados
+        let fieldName = 'campo desconocido';
+
+        if (target.includes('_')) {
+          const parts = target.split('_');
+          if (parts.length > 1) {
+            fieldName = parts[1]; // Tomar la parte después del primer underscore
+          }
+        }
+
+        return {
+          message: `Ya existe un usuario con el mismo ${fieldName}`,
+          status: 409,
+        };
+      }
+
+      // Para cualquier otro tipo de error, devolver un mensaje genérico
+      return {
+        message: `Error al crear el usuario: ${error.message}`,
+        status: 500,
+      };
+      throw error;
+    }
+  }
+
+  //obtener un usuario por ID
+  async findOne(id: number, clientId: number): Promise<any> {
+    try {
+      // 1. Obtener información del cliente
+      const client = await this.prisma.client.findUnique({
+        where: { id: clientId },
+        select: { url_db: true },
+      });
+      if (!client) {
+        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
+      }
+      // 2. Conectar a la base de datos del cliente
+      if (!client.url_db) {
+        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
+      }
+      const tenantDb = await this.tenantPrisma.getTenantConnection(
+        client.url_db as string,
+        clientId,
+      );
+      
+      // 3. Buscar el usuario por ID
+      const user = await tenantDb.user.findUnique({
+        where: { id },
+        include: {
+          typeUser: true, // Incluir el tipo de usuario
+        },
+      });
+      if (!user) {
+        return { message: `Usuario con ID ${id} no encontrado`, status: 404 };
+      }
+      return user;
+    } catch (error) {
+      this.logger.error(`Error al obtener usuario por ID: ${error.message}`);
       throw error;
     }
   }
@@ -73,7 +149,7 @@ export class UsersService {
   /**
    * Obtiene todos los usuarios de la base de datos del cliente
    */
-  async findAll(clientId: number): Promise<any[]> {
+  async findAll(clientId: number): Promise<any> {
     try {
       // 1. Obtener información del cliente
       const client = await this.prisma.client.findUnique({
@@ -82,12 +158,12 @@ export class UsersService {
       });
 
       if (!client) {
-        throw new NotFoundException(`Cliente con ID ${clientId} no encontrado`);
+        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
       }
 
       // 2. Conectar a la base de datos del cliente
       if (!client.url_db) {
-        throw new NotFoundException(`El cliente con ID ${clientId} no tiene una URL de base de datos válida`);
+        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
       }
       const tenantDb = await this.tenantPrisma.getTenantConnection(
         client.url_db as string,
@@ -102,6 +178,113 @@ export class UsersService {
       });
     } catch (error) {
       this.logger.error(`Error al obtener usuarios: ${error.message}`);
+      throw error;
+    }
+  }
+  /**
+   * Actualiza parcialmente un usuario en la base de datos del cliente
+   */
+  async update(id: number, updateUserDto: UpdateUserDto, clientId: number): Promise<any> {
+    try {
+      // 1. Obtener información del cliente
+      const client = await this.prisma.client.findUnique({
+        where: { id: clientId },
+        select: { url_db: true },
+      });
+
+      if (!client) {
+        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
+      }
+
+      // 2. Conectar a la base de datos del cliente
+      if (!client.url_db) {
+        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
+      }
+      const tenantDb = await this.tenantPrisma.getTenantConnection(
+        client.url_db as string,
+        clientId,
+      );
+
+      // Preparar datos para actualización (solo incluir campos proporcionados)
+      const updateData: any = {};
+
+      // Procesar solo los campos que existen en el DTO
+      for (const [key, value] of Object.entries(updateUserDto)) {
+        if (value !== undefined) {
+          // Manejar campo id_type_user específicamente
+          if (key === 'id_type_user') {
+            updateData[key] = parseInt(value);
+          } else if (key === 'password') {
+            // Hash de la contraseña si se proporciona
+            updateData[key] = await bcrypt.hash(value, 10);
+          } else {
+            updateData[key] = value;
+          }
+        }
+      }
+
+      // 3. Actualizar el usuario con solo los campos proporcionados
+      const updatedUser = await tenantDb.user.update({
+        where: { id },
+        data: updateData
+      });
+
+      this.logger.log(`Usuario ${id} actualizado en cliente ${clientId}`);
+      return updatedUser;
+    } catch (error) {
+      this.logger.error(`Error al actualizar usuario: ${error.message}`);
+
+      // Manejo específico para errores comunes
+      if (error.code === 'P2025') {
+        return { message: `Usuario con ID ${id} no encontrado`, status: 404 };
+      }
+
+      return {
+        message: `Error al actualizar el usuario: ${error.message}`,
+        status: 500
+      };
+    }
+  }
+
+  async delete(id: number, clientId: number): Promise<any> {
+    try {
+      // 1. Obtener información del cliente
+      const client = await this.prisma.client.findUnique({
+        where: { id: clientId },
+        select: { url_db: true },
+      });
+
+      if (!client) {
+        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
+      }
+
+      // 2. Conectar a la base de datos del cliente
+      if (!client.url_db) {
+        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
+      }
+      const tenantDb = await this.tenantPrisma.getTenantConnection(
+        client.url_db as string,
+        clientId,
+      );
+
+      // 3. Verificar si el usuario existe
+      const existingUser = await tenantDb.user.findUnique({
+        where: { id },
+      });
+
+      if (!existingUser) {
+        return { message: `Usuario con ID ${id} no encontrado`, status: 404 };
+      }
+
+      // 4. Eliminar el usuario
+      await tenantDb.user.delete({
+        where: { id },
+      });
+
+      this.logger.log(`Usuario con ID ${id} eliminado en cliente ${clientId}`);
+      return { message: 'Usuario eliminado correctamente', id };
+    } catch (error) {
+      this.logger.error(`Error al eliminar usuario: ${error.message}`);
       throw error;
     }
   }

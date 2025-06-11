@@ -16,7 +16,6 @@ export class ClientController {
   @ApiResponse({ status: HttpStatus.CREATED, description: 'Client created successfully' })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Bad request' })
   async create(@Body() createClientDto: CreateClientDto, @Req() req) {
-    // Para pruebas, usamos un ID de superadmin fijo (el 1)
     const superAdminId = req.user.sub;
 
     const result = await this.clientService.create(createClientDto, superAdminId);

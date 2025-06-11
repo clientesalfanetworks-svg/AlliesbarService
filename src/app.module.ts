@@ -7,8 +7,9 @@ import { UsersModule } from './user/user.module';
 import { SuperUserModule } from './super-user/super-user.module';
 import { BottleModule } from './bottle/bottle.module';
 import { ClientBottleModule } from './client-bottle/client-bottle.module';
+import { NotificationModule } from './notification/notification.module';
 
 @Module({
-  imports: [PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule],
+  imports: [PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule],
 })
 export class AppModule { }

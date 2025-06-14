@@ -8,8 +8,11 @@ import { SuperUserModule } from './super-user/super-user.module';
 import { BottleModule } from './bottle/bottle.module';
 import { ClientBottleModule } from './client-bottle/client-bottle.module';
 import { NotificationModule } from './notification/notification.module';
+import { QrcodeService } from './common/service/qrcode.service';
+import { CommonModule } from './common/common.module';
 
 @Module({
-  imports: [PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule],
+  imports: [ PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule],
+  providers: [QrcodeService],
 })
 export class AppModule { }

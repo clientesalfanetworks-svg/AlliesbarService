@@ -60,7 +60,7 @@ model BottleClient {
   manufacture     String
   barcode         String               @unique
   QRCode          String               @unique
-  productionDate  DateTime
+  productionDate  DateTime             @db.Date
   photo           String
   cost            Int
   container       String

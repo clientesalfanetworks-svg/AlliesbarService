@@ -19,12 +19,9 @@ export class ClientBottleController {
 
   @Post()
   @UseGuards(RolesGuard)
-  @Roles('ADMIN', 'MANAGER') // Solo admin o manager pueden crear botellas
   async create(@Body() createClientBottleDto: CreateClientBottleDto, @Request() req) {
-    // Extraer clientId del token JWT
     const clientId = req.user.clientId;
-    const userId = req.user.sub;
-
+    const userId = req.user.userId;
     // Crear botella usando el clientId del token
     return await this.clientBottleService.create(createClientBottleDto, clientId, userId);
   }

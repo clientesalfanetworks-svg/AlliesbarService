@@ -3,39 +3,25 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
 import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
+import { BottleLabelService } from 'src/bottle-label/bottle-label.service';
+import { randomInt } from 'crypto';
 
 @Injectable()
 export class ClientBottleService {
   private readonly logger = new Logger(ClientBottleService.name);
 
   constructor(
-    private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
-  ) {}
-
-  /**
-   * Obtiene la conexión a la base de datos del cliente
-   */
-  private async getClientConnection(clientId: number) {
-    const client = await this.prisma.client.findUnique({
-      where: { id: clientId },
-      select: { url_db: true },
-    });
-
-    if (!client?.url_db) {
-      throw new Error(`Cliente con ID ${clientId} no encontrado o sin base de datos`);
-    }
-
-    return this.tenantPrisma.getTenantConnection(client.url_db as string, clientId);
-  }
+    private bottleLabelService: BottleLabelService,
+  ) { }
 
   /**
    * Crea una nueva botella en la base de datos del cliente
    */
-  async create(createClientBottleDto: CreateClientBottleDto, clientId: number, userId:number): Promise<any> {
+  async create(createClientBottleDto: CreateClientBottleDto, clientId: number, userId: number): Promise<any> {
     try {
-      const tenantDb = await this.getClientConnection(clientId);
-      
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
       // Crear la botella específica para el cliente
       const newBottle = await tenantDb.bottleClient.create({
         data: {
@@ -56,10 +42,13 @@ export class ClientBottleService {
           container: createClientBottleDto.container,
           retailPrice: parseFloat(createClientBottleDto.retailPrice),
           id_user: userId,
-          global_id: createClientBottleDto.global_id,
+          global_id: createClientBottleDto.global_id || randomInt(100000, 999999), // Generar un ID global aleatorio si no se proporciona
         },
       });
-
+      await this.bottleLabelService.create({
+        QR: `${newBottle.id}`,
+        id_bottle: newBottle.id,
+      }, clientId, userId);
       this.logger.log(`Botella creada para cliente ${clientId}: ${newBottle.name}`);
       return newBottle;
     } catch (error) {
@@ -73,19 +62,19 @@ export class ClientBottleService {
    */
   async findAll(clientId: number, options?: { skip?: number; take?: number; filter?: any }): Promise<any> {
     try {
-      const tenantDb = await this.getClientConnection(clientId);
-      
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
       const { skip = 0, take = 100, filter = {} } = options || {};
-      
+
       const bottles = await tenantDb.bottleClient.findMany({
         skip,
         take,
         where: filter,
         orderBy: { name: 'asc' },
       });
-      
+
       const totalCount = await tenantDb.bottleClient.count({ where: filter });
-      
+
       return {
         data: bottles,
         meta: {
@@ -105,16 +94,16 @@ export class ClientBottleService {
    */
   async findOne(id: number, clientId: number): Promise<any> {
     try {
-      const tenantDb = await this.getClientConnection(clientId);
-      
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
       const bottle = await tenantDb.bottleClient.findUnique({
         where: { id },
       });
-      
+
       if (!bottle) {
         return { message: `Botella con ID ${id} no encontrada para el cliente ${clientId}`, status: 404 };
       }
-      
+
       return bottle;
     } catch (error) {
       this.logger.error(`Error al obtener botella del cliente ${clientId}: ${error.message}`);
@@ -125,22 +114,22 @@ export class ClientBottleService {
   /**
    * Actualiza una botella en la base de datos del cliente
    */
-  async update(id: number, updateClientBottleDto: UpdateClientBottleDto, clientId: number):Promise<any> {
+  async update(id: number, updateClientBottleDto: UpdateClientBottleDto, clientId: number): Promise<any> {
     try {
-      const tenantDb = await this.getClientConnection(clientId);
-      
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
       // Verificar si la botella existe
       const existingBottle = await tenantDb.bottleClient.findUnique({
         where: { id },
       });
-      
+
       if (!existingBottle) {
         return { message: `Botella con ID ${id} no encontrada para el cliente ${clientId}`, status: 404 };
       }
-      
+
       // Prepare data for update - remove id_user if present
       const { id_user, productionDate, cost, retailPrice, ...otherFields } = updateClientBottleDto;
-      
+
       // Actualizar la botella
       const updatedBottle = await tenantDb.bottleClient.update({
         where: { id },
@@ -151,7 +140,7 @@ export class ClientBottleService {
           ...(retailPrice && { retailPrice: parseFloat(retailPrice) })
         },
       });
-      
+
       this.logger.log(`Botella actualizada para cliente ${clientId}: ${updatedBottle.name}`);
       return updatedBottle;
     } catch (error) {
@@ -165,22 +154,22 @@ export class ClientBottleService {
    */
   async remove(id: number, clientId: number) {
     try {
-      const tenantDb = await this.getClientConnection(clientId);
-      
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
       // Verificar si la botella existe
       const existingBottle = await tenantDb.bottleClient.findUnique({
         where: { id },
       });
-      
+
       if (!existingBottle) {
         return { message: `Botella con ID ${id} no encontrada para el cliente ${clientId}`, status: 404 };
       }
-      
+
       // Eliminar la botella
       await tenantDb.bottleClient.delete({
         where: { id },
       });
-      
+
       this.logger.log(`Botella eliminada para cliente ${clientId}: ID ${id}`);
       return { message: `Botella con ID ${id} eliminada correctamente`, status: 200 };
     } catch (error) {

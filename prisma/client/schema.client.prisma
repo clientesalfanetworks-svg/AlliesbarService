@@ -75,9 +75,8 @@ model BottleClient {
 
 model BottleLabel {
   id        Int          @id @default(autoincrement())
-  client    String
   QR        String
-  id_bottle Int
+  id_bottle Int @unique
   bottle    BottleClient @relation(fields: [id_bottle], references: [id])
 }
 
@@ -117,7 +116,6 @@ model Inventory {
 
 model InventoryLabel {
   id           Int       @id @default(autoincrement())
-  client       String
   QR           String
   id_inventory Int
   inventory    Inventory @relation(fields: [id_inventory], references: [id])

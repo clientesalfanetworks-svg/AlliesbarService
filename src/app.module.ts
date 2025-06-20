@@ -10,9 +10,10 @@ import { ClientBottleModule } from './client-bottle/client-bottle.module';
 import { NotificationModule } from './notification/notification.module';
 import { QrcodeService } from './common/service/qrcode.service';
 import { CommonModule } from './common/common.module';
+import { BottleLabelModule } from './bottle-label/bottle-label.module';
 
 @Module({
-  imports: [ PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule],
+  imports: [ PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule],
   providers: [QrcodeService],
 })
 export class AppModule { }

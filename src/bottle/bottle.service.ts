@@ -2,12 +2,20 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBottleDto } from './dto/create-bottle.dto';
 import { UpdateBottleDto } from './dto/update-bottle.dto';
+import { NotificationService } from 'src/notification/notification.service';
+import { StatusNotification } from '@prisma/client';
+import { QrcodeService } from 'src/common/service/qrcode.service';
+import { ExceptionService } from 'src/common/service/exception.service';
 
 @Injectable()
 export class BottleService {
   private readonly logger = new Logger(BottleService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService,
+    private notificationService: NotificationService,
+    private qrcodeService: QrcodeService,
+    private exepcionService: ExceptionService
+  ) { }
 
   /**
    * Crea una nueva botella en el catálogo maestro
@@ -36,11 +44,38 @@ export class BottleService {
         },
       });
 
+      const newUpdate = await this.update(newBottle.id, { QRCode: `${newBottle.id}` })
+
       this.logger.log(`Botella global creada: ${newBottle.name}`);
-      return newBottle;
+      await this.createBottleNotification(newBottle); // Create notification for the new bottle
+
+      return newUpdate;
     } catch (error) {
+      // Log and throw other errors
       this.logger.error(`Error al crear botella global: ${error.message}`);
+      return this.exepcionService.handleException(error, 'create','bottle')
       throw error;
+    }
+  }
+
+  /**
+ * Creates a notification for a newly added bottle
+ */
+  private async createBottleNotification(bottle: any, isUpdate = false) {
+    try {
+      const notificationMessage = isUpdate ?
+        `Botella actualizada en el catálogo: ${bottle.name} (${bottle.brand})` :
+        `Nueva botella añadida al catálogo: ${bottle.name} (${bottle.brand})`;
+      await this.notificationService.create({
+        message: notificationMessage,
+        status: StatusNotification.UNREAD,
+        id_super: bottle.id_super
+      });
+
+      this.logger.log(`Notificación creada para la botella: ${bottle.name}`);
+    } catch (error) {
+      this.logger.error(`Error al crear notificación para la botella: ${error.message}`);
+      // We don't throw here to prevent bottle creation from failing if notification fails
     }
   }
 
@@ -50,18 +85,26 @@ export class BottleService {
   async findAll(options?: { skip?: number; take?: number; filter?: any }) {
     try {
       const { skip = 0, take = 100, filter = {} } = options || {};
-      
+
       const bottles = await this.prisma.bottle.findMany({
         skip,
         take,
         where: filter,
         orderBy: { name: 'asc' },
       });
-      
+
       const totalCount = await this.prisma.bottle.count({ where: filter });
-      
+
+      // Generate QR code URLs for all bottles
+      const bottlesWithQR = await Promise.all(bottles.map(async (bottle) => {
+        const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(`allies-bar://bottles/${bottle.id}`);
+        return {
+          ...bottle,
+          qrCodeUrl // Add the QR code URL to the bottle data
+        };
+      }));
       return {
-        data: bottles,
+        data: bottlesWithQR,
         meta: {
           total: totalCount,
           skip,
@@ -82,11 +125,11 @@ export class BottleService {
       const bottle = await this.prisma.bottle.findUnique({
         where: { id },
       });
-      
+
       if (!bottle) {
         return { message: `Botella con ID ${id} no encontrada`, status: 404 };
       }
-      
+
       return bottle;
     } catch (error) {
       this.logger.error(`Error al obtener botella global: ${error.message}`);
@@ -103,11 +146,11 @@ export class BottleService {
       const existingBottle = await this.prisma.bottle.findUnique({
         where: { id },
       });
-      
+
       if (!existingBottle) {
         return { message: `Botella con ID ${id} no encontrada`, status: 404 };
       }
-      
+
       // Actualizar la botella
       const updatedBottle = await this.prisma.bottle.update({
         where: { id },
@@ -115,11 +158,14 @@ export class BottleService {
           ...updateBottleDto,
         },
       });
-      
+
       this.logger.log(`Botella global actualizada: ${updatedBottle.name}`);
+      await this.createBottleNotification(updatedBottle, true); // Create notification for the updated bottle
       return updatedBottle;
     } catch (error) {
-      this.logger.error(`Error al actualizar botella global: ${error.message}`);
+    // Log and throw other errors
+      this.logger.error(`Error al crear botella global: ${error.message}`);
+      return this.exepcionService.handleException(error,'update','bottle')
       throw error;
     }
   }
@@ -133,16 +179,16 @@ export class BottleService {
       const existingBottle = await this.prisma.bottle.findUnique({
         where: { id },
       });
-      
+
       if (!existingBottle) {
         return { message: `Botella con ID ${id} no encontrada`, status: 404 };
       }
-      
+
       // Eliminar la botella
       await this.prisma.bottle.delete({
         where: { id },
       });
-      
+
       this.logger.log(`Botella global eliminada: ID ${id}`);
       return { message: `Botella con ID ${id} eliminada correctamente`, status: 200 };
     } catch (error) {

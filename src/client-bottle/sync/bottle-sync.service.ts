@@ -76,7 +76,7 @@ export class BottleSyncService {
                     const clientBottle = clientBottleMap.get(globalBottle.id);
                     if (!clientBottle) {
                         // La botella no existe en el cliente, crear nueva
-                        await tenantDb.bottleClient.create({
+                       const newBottle = await tenantDb.bottleClient.create({
                             data: {
                                 name: globalBottle.name,
                                 type: globalBottle.type,
@@ -98,11 +98,21 @@ export class BottleSyncService {
                                 global_id: globalBottle.id, // ID de la botella en el catálogo maestro
                             },
                         });
+                        await tenantDb.bottleClient.update({
+                            where: { id: newBottle.id },
+                            data: { QRCode: `${newBottle.id}` }, // Actualizar QRCode con el ID de la botella
+                        });
+                        await tenantDb.bottleLabel.create({
+                            data:{
+                                QR: `${newBottle.id}`,
+                                id_bottle: newBottle.id,
+                            }
+                        })
                         results.created++;
                     } else {
                         // La botella existe, actualizar si es necesario
                         if (new Date(clientBottle.last_synced) < new Date(globalBottle.updatedAt)) {
-                            await tenantDb.bottleClient.update({
+                           const newBottle = await tenantDb.bottleClient.update({
                                 where: { id: clientBottle.id },
                                 data: {
                                     name: globalBottle.name,
@@ -122,6 +132,10 @@ export class BottleSyncService {
                                     container: globalBottle.container,
                                     retailPrice: parseFloat(globalBottle.retailPrice.toString()),
                                 },
+                            });
+                            await tenantDb.bottleClient.update({
+                                where: { id: newBottle.id },
+                                data: { QRCode: `${newBottle.id}` },
                             });
                             results.updated++;
                         } else {

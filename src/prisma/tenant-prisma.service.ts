@@ -1,10 +1,40 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaClient } from '../../prisma/node_modules/.prisma/client-tenant';
+import { PrismaService } from './prisma.service';
 
 @Injectable()
 export class TenantPrismaService {
   // Cache de conexiones de clientes
-  private tenantConnections: Map<number, PrismaClient> = new Map();
+  private readonly logger = new Logger(TenantPrismaService.name);
+  private tenantConnections = new Map();
+
+  constructor(private prisma: PrismaService) {}
+
+  /**
+   * Obtiene la conexión a la base de datos de un cliente específico
+   * @param clientId ID del cliente
+   * @returns Conexión Prisma a la base de datos del cliente
+   */
+  async getClientDbConnection(clientId: number): Promise<PrismaClient> {
+    try {
+      // 1. Buscar el cliente en la base de datos principal
+      const client = await this.prisma.client.findUnique({
+        where: { id: clientId },
+        select: { url_db: true },
+      });
+
+      // 2. Verificar si el cliente existe y tiene URL de base de datos
+      if (!client?.url_db) {
+        throw new Error(`Cliente con ID ${clientId} no encontrado o sin base de datos`);
+      }
+
+      // 3. Obtener la conexión usando la función existente
+      return this.getTenantConnection(client.url_db as string, clientId);
+    } catch (error) {
+      this.logger.error(`Error al obtener conexión para cliente ${clientId}: ${error.message}`);
+      throw error;
+    }
+  }
 
   /**
    * Obtiene o crea una instancia de Prisma para un cliente específico

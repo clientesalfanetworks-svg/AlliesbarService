@@ -1,0 +1,130 @@
+import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from 'src/prisma/prisma.service'; 
+import { TenantPrismaService } from 'src/prisma/tenant-prisma.service'; 
+
+@Injectable()
+export class TokenService {
+  private readonly logger = new Logger(TokenService.name);
+
+  constructor(
+    private jwtService: JwtService,
+    private prisma: PrismaService,
+    private tenantPrisma: TenantPrismaService,
+  ) {}
+
+  /**
+   * Valida un token JWT y devuelve la información del usuario si es válido
+   */
+  async validateToken(token: string) {
+    try {
+      // 1. Verificar la firma y decodificar el token
+      const payload = this.jwtService.verify(token);
+      
+      // 2. Extraer información relevante
+      const { sub: userId, email, clientId, role, isSuperAdmin } = payload;
+      
+      // 3. Verificar si el token pertenece a un superadmin o usuario normal
+      if (isSuperAdmin) {
+        return await this.validateSuperAdminToken(userId, email);
+      } else {
+        return await this.validateClientUserToken(userId, email, clientId, role);
+      }
+    } catch (error) {
+      this.logger.error(`Error al validar token: ${error.message}`);
+      throw new UnauthorizedException('Token inválido o expirado');
+    }
+  }
+
+  /**
+   * Valida un token de usuario cliente y verifica que el usuario aún existe y tiene los mismos permisos
+   */
+  private async validateClientUserToken(userId: number, email: string, clientId: number, role: string) {
+    try {
+      // 1. Verificar que el cliente existe y está activo
+      const client = await this.prisma.client.findUnique({
+        where: { id: clientId },
+        select: { id: true, name: true, url_db: true, db_status: true },
+      });
+
+      if (!client || client.db_status !== 'ACTIVE') {
+        this.logger.warn(`Cliente ${clientId} no encontrado o inactivo`);
+        throw new UnauthorizedException('Cliente no encontrado o inactivo');
+      }
+
+      // 2. Conectar a la base de datos del cliente
+      const tenantDb = await this.tenantPrisma.getTenantConnection(
+        client.url_db as string, 
+        client.id
+      );
+
+      // 3. Verificar que el usuario existe y tiene los mismos permisos
+      const user = await tenantDb.user.findUnique({
+        where: { id: userId },
+        include: { typeUser: true },
+      });
+
+      if (!user || user.email !== email) {
+        this.logger.warn(`Usuario ${userId} no encontrado o email no coincide`);
+        throw new UnauthorizedException('Usuario no encontrado');
+      }
+
+      // 4. Verificar que el rol sigue siendo el mismo
+      if (user.typeUser.type !== role) {
+        this.logger.warn(`Rol del usuario ${userId} ha cambiado de ${role} a ${user.typeUser.type}`);
+        throw new UnauthorizedException('Los permisos del usuario han cambiado');
+      }
+
+      // 5. Token válido, devolver información del usuario
+      return {
+        isValid: true,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          lastName: user.lastName,
+          role: user.typeUser.type,
+        },
+        client: {
+          id: client.id,
+          name: client.name,
+        }
+      };
+    } catch (error) {
+      this.logger.error(`Error al validar token de cliente: ${error.message}`);
+      throw new UnauthorizedException('Token de cliente inválido');
+    }
+  }
+
+  /**
+   * Valida un token de superadmin y verifica que el usuario aún existe
+   */
+  private async validateSuperAdminToken(userId: number, email: string) {
+    try {
+      // Verificar que el superadmin existe
+      const superAdmin = await this.prisma.super.findUnique({
+        where: { id: userId },
+      });
+
+      if (!superAdmin || superAdmin.username !== email) {
+        this.logger.warn(`SuperAdmin ${userId} no encontrado o email no coincide`);
+        throw new UnauthorizedException('SuperAdmin no encontrado');
+      }
+
+      // Token válido, devolver información del superadmin
+      return {
+        isValid: true,
+        user: {
+          id: superAdmin.id,
+          email: superAdmin.username,
+          name: superAdmin.name,
+          role: 'SUPER_ADMIN',
+          isSuperAdmin: true,
+        }
+      };
+    } catch (error) {
+      this.logger.error(`Error al validar token de superadmin: ${error.message}`);
+      throw new UnauthorizedException('Token de superadmin inválido');
+    }
+  }
+}

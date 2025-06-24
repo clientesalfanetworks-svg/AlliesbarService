@@ -11,9 +11,20 @@ import { NotificationModule } from './notification/notification.module';
 import { QrcodeService } from './common/service/qrcode.service';
 import { CommonModule } from './common/common.module';
 import { BottleLabelModule } from './bottle-label/bottle-label.module';
+import { StationModule } from './station/station.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { APP_FILTER } from '@nestjs/core';
+import { CriticalExceptionFilter } from './common/filter/critical-exception.filter';
 
 @Module({
-  imports: [ PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule],
-  providers: [QrcodeService],
+  imports: [PrismaModule, DatabaseModule, EventEmitterModule.forRoot({
+    maxListeners: 1,
+    ignoreErrors: false
+  }), ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule, StationModule, InventoryModule,],
+  providers: [QrcodeService, {
+    provide: APP_FILTER,
+    useClass: CriticalExceptionFilter,
+  }],
 })
 export class AppModule { }

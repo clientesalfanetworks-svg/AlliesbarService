@@ -39,6 +39,7 @@ model User {
   Low              Low[]
   Sale             Sale[]
   Configuration    Configuration[]
+  actions           InventoryAction[]
 }
 
 model TypeUser {
@@ -62,7 +63,7 @@ model BottleClient {
   QRCode          String               @unique
   productionDate  DateTime             @db.Date
   photo           String
-  cost            Int
+  cost            Int 
   container       String
   retailPrice     Int
   id_user         Int
@@ -103,7 +104,7 @@ model Inventory {
   QRCode          String            @unique
   reading_type    String
   barcode         String            @unique
-  photo           String
+  photo           String            @db.LongText
   cost            Float
   current_cost    Float
   id_station      Int
@@ -112,6 +113,24 @@ model Inventory {
   BottlesStations BottlesStations[]
   Low             Low[]
   Sale            Sale[]
+  actions InventoryAction[]
+}
+
+model InventoryAction {
+  id              Int               @id @default(autoincrement())
+  id_inventory    Int
+  inventory       Inventory         @relation(fields: [id_inventory], references: [id])
+  action_type   StatusInventory
+  previous_status StatusInventory?
+  previous_ml     Float?
+  new_ml          Float
+  id_user         Int
+  user            User              @relation(fields: [id_user], references: [id])
+  id_station      Int?
+  station         TypeStation?      @relation(fields: [id_station], references: [id])
+  reading_type    String
+  movement_date   DateTime          @default(now())
+  movement_time   String
 }
 
 model InventoryLabel {
@@ -131,6 +150,7 @@ model TypeStation {
   inventories     Inventory[]
   BottlesStations BottlesStations[]
   Sale            Sale[]
+  actions         InventoryAction[]
 }
 
 model Event {
@@ -284,7 +304,8 @@ enum StatusEvent {
 
 enum StatusInventory {
   NEW
-  IN_USE
+  CHECK_OUT     // Sacado del inventario
+  CHECK_IN      // Devuelto al inventario
   BROKEN
   COURTESY
   FINISHED

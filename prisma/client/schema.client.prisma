@@ -180,7 +180,7 @@ model BottlesStations {
 
 model Low {
   id           Int       @id @default(autoincrement())
-  date         DateTime  @db.Date
+  date         DateTime  @db.Date @default(now())
   time         String
   id_inventory Int
   inventory    Inventory @relation(fields: [id_inventory], references: [id])
@@ -259,8 +259,8 @@ model Configuration {
 
 model Count {
   id             Int          @id @default(autoincrement())
-  id_botella     Int
-  bottle         BottleClient @relation(fields: [id_botella], references: [id])
+  id_bottle    Int
+  bottle         BottleClient @relation(fields: [id_bottle], references: [id])
   number_bottles Int
   update_at      DateTime     @default(now())
   status         StatusCount

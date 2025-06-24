@@ -3,9 +3,10 @@ import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
 import CreateInventoryDto from './dto/createInventory.dto';
 import { ReadInventoryDto } from './dto/readInventory.dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EVENT_INVENTORY_CREATE } from './event/constants';
-import { ActionEventDto, ActionType } from './event/data/actionEvent.dto';
+import { EVENT_INVENTORY_CREATE, EVENT_LOW_CREATE } from '../common/event/constants';
+import { ActionEventDto, ActionType } from '../common/event/data/actionEvent.dto';
 import { ExceptionService } from 'src/common/service/exception.service';
+import { LowEventDto } from '../common/event/data/lowEvent.dto';
 
 @Injectable()
 export class InventoryService {
@@ -121,16 +122,8 @@ export class InventoryService {
                 throw new NotFoundException(`Inventory with ID ${id} does not exist`);
             }
 
-            if (inventoryExists.status === ActionType.FINISHED) {
-                throw new UnprocessableEntityException(`Inventory with ID ${id} is already finished`);
-            }
-
-            if (inventoryExists.status === ActionType.CHECK_IN) {
-                throw new UnprocessableEntityException(`Inventory with ID ${id} is already checked in`);
-            }
-
-            if (inventoryExists.status === ActionType.BROKEN) {
-                throw new UnprocessableEntityException(`Inventory with ID ${id} is already marked as broken`);
+            if (inventoryExists.status !== ActionType.CHECK_OUT) {
+                throw new UnprocessableEntityException(`Inventory with ID ${id} is not eligible for reading`);
             }
 
             const remainingML = data.levelDetected;
@@ -182,6 +175,16 @@ export class InventoryService {
 
             this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
 
+            if(remainingML === 0) {
+                // Emit low event if the bottle is finished
+                const lowEventData: LowEventDto = {
+                    id_inventory: updatedInventory.id,
+                    id_user: userId,
+                    id_client: clientId,
+                };
+                this.eventEmitter.emit(EVENT_LOW_CREATE, lowEventData);
+            }
+
             return {
                 inventory: updatedInventory,
             };
@@ -201,6 +204,7 @@ export class InventoryService {
         clientId: number,
         userId: number
     ): Promise<any> {
+    
         try {
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
@@ -213,18 +217,10 @@ export class InventoryService {
                 throw new NotFoundException(`Inventory with ID ${id} does not exist`);
             }
 
-            if (inventoryExists.status === ActionType.FINISHED) {
-                throw new UnprocessableEntityException(`Inventory with ID ${id} is already finished`);
+            if (inventoryExists.status !== ActionType.CHECK_OUT) {
+                throw new UnprocessableEntityException(`Inventory with ID ${id} is not eligible for broken status`);
             }
-
-            if (inventoryExists.status === ActionType.CHECK_IN) {
-                throw new UnprocessableEntityException(`Inventory with ID ${id} is already checked in`);
-            }
-
-            if(inventoryExists.status === ActionType.BROKEN) {
-                throw new UnprocessableEntityException(`Inventory with ID ${id} is already marked as broken`);
-            }
-
+          
             let photoData = "";
             if (data.photo && data.photo.buffer) {
                 // Convertir buffer a base64 o guardar en filesystem
@@ -244,9 +240,9 @@ export class InventoryService {
             });
 
             // Emit the event, without waiting for the response
-            const eventData: ActionEventDto = {
+            const eventActionData: ActionEventDto = {
                 id_inventory: updatedInventory.id,
-                id_user: data.id_user,
+                id_user: userId,
                 id_client: clientId,
                 action_type: ActionType.BROKEN,
                 id_station: updatedInventory.id_station,
@@ -255,7 +251,18 @@ export class InventoryService {
                 previous_ml: inventoryExists.remainingML,
             };
 
-            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventActionData);
+
+
+            // Emit low event 
+            const eventLowData: LowEventDto = {
+                id_inventory: updatedInventory.id,
+                id_user: userId,
+                id_client: clientId,
+            };
+
+
+            this.eventEmitter.emit(EVENT_LOW_CREATE, eventLowData);
 
             return {
                 inventory: updatedInventory,
@@ -267,5 +274,64 @@ export class InventoryService {
         }
     }
 
-    // 
+    /**
+     * Register give courtesy bottle from inventory
+     */
+    async processCourtesyBottle(
+        id: number,
+        clientId: number,
+        userId: number
+    ): Promise<any> {
+        try {
+            const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+            const inventoryExists = await tenantDb.inventory.findUnique({
+                where: { id },
+                include: { bottle: true },
+            });
+
+            if (!inventoryExists) {
+                throw new NotFoundException(`Inventory with ID ${id} does not exist`);
+            }
+
+            if (inventoryExists.status !== ActionType.NEW && inventoryExists.status !== ActionType.CHECK_IN) {
+                throw new UnprocessableEntityException(`Inventory with ID ${id} is already processed or not eligible for courtesy`);
+            }
+
+         
+            // Update the inventory as courtesy
+            const updatedInventory = await tenantDb.inventory.update({
+                where: { id },
+                data: {
+                    status: ActionType.COURTESY,
+                    reading_type: "MANUAL",
+                    id_user: userId,
+                    remainingML: 0, // courtesy bottles have no remaining ML
+                    lastUseML: inventoryExists.remainingML, // keep the last used ML for record
+                },
+            });
+
+            // Emit the event, without waiting for the response
+            const eventData: ActionEventDto = {
+                id_inventory: updatedInventory.id,
+                id_user: userId,
+                id_client: clientId,
+                action_type: ActionType.COURTESY,
+                id_station: updatedInventory.id_station,
+                reading_type: "MANUAL",
+                new_ml: 0, // courtesy bottles have no remaining ML
+                previous_ml: inventoryExists.remainingML,
+            };
+
+            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+
+            return {
+                inventory: updatedInventory,
+            };
+
+        } catch (error) {
+            // Handle unique constraint violations and other errors
+            return this.exceptionService.handleException(error, 'processCourtesyBottle', 'inventory');
+        }
+    }
 }

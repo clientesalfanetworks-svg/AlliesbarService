@@ -59,18 +59,19 @@ export class InventoryController {
         const data = {
             photo: photo
         }
+
+
         return this.inventoryService.processBrokenBottle(id, data, clientId, userId);
     }
 
-    // @Patch('courtesy/:id')
-    // async courtesyInventory(@Body() data: ReadInventoryDto, @Req() req,
-    //     @Param('id', new ParseIntPipe()) id: number
-    // ) {
-    //     const clientId = req.user.clientId;
-    //     return this.inventoryService.processCourtesyBottle(id, data, clientId);
-    // }
-
-
+    @Patch('courtesy/:id')
+    async courtesyInventory(@Req() req,
+        @Param('id', new ParseIntPipe()) id: number
+    ) {
+        const clientId = req.user.clientId;
+        const userId = req.user.userId;
+        return this.inventoryService.processCourtesyBottle(id, clientId, userId);
+    }
 
 
 }

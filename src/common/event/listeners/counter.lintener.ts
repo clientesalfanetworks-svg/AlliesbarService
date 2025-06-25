@@ -59,9 +59,13 @@ export class CounterListener {
                 throw new Error(`Bottle with ID ${payload.id_bottle} does not exist for client ${payload.id_client}`);
             }
 
+            if(bottleExists.Count === null) {
+                throw new Error(`Count record does not exist for bottle ID ${payload.id_bottle} for client ${payload.id_client}`);
+            }
+
             await tenantDb.count.update({
                 where: {
-                    id: bottleExists.Count[0].id,
+                    id: bottleExists.Count.id,
                 },
                 data: {
                     number_bottles: payload.number_bottles,

@@ -71,7 +71,7 @@ model BottleClient {
   user            User                 @relation(fields: [id_user], references: [id])
   Inventory       Inventory[]
   BottleLabel     BottleLabel[]
-  Count           Count[]
+  Count           Count?
 }
 
 model BottleLabel {
@@ -258,11 +258,11 @@ model Configuration {
 }
 
 model Count {
-  id             Int          @id @default(autoincrement())
-  id_bottle    Int
-  bottle         BottleClient @relation(fields: [id_bottle], references: [id])
+  id             Int           @id @default(autoincrement())
+  id_bottle    Int  @unique
+  bottle       BottleClient    @relation(fields: [id_bottle], references: [id])
   number_bottles Int
-  update_at      DateTime     @default(now())
+  update_at      DateTime      @default(now())
   status         StatusCount
 }
 

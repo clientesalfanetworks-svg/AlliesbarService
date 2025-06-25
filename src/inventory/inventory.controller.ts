@@ -73,5 +73,13 @@ export class InventoryController {
         return this.inventoryService.processCourtesyBottle(id, clientId, userId);
     }
 
+    @Patch('checkout/:id')
+    async checkoutInventory(@Req() req,
+        @Param('id', new ParseIntPipe()) id: number
+    ) {
+        const clientId = req.user.clientId;
+        const userId = req.user.userId;
+        return this.inventoryService.processCheckoutBottle(id, clientId, userId);
+    }
 
 }

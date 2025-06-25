@@ -63,6 +63,13 @@ export class InventoryService {
                     },
                 });
 
+                await tenantDb.inventoryLabel.create({
+                    data: {
+                        id_inventory: inventory.id,
+                        QR: `${inventory.id}`, // Use the inventory ID as the QRCode
+                    }
+                })
+
 
                 // Update the inventory with the final QRCode and barcode
                 await tenantDb.inventory.update({
@@ -332,6 +339,64 @@ export class InventoryService {
         } catch (error) {
             // Handle unique constraint violations and other errors
             return this.exceptionService.handleException(error, 'processCourtesyBottle', 'inventory');
+        }
+    }
+
+    /**
+     * Process checkout bottle
+     */
+    async processCheckoutBottle(
+        id: number,
+        clientId: number,
+        userId: number
+    ): Promise<any> {
+        try {
+            const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+            const inventoryExists = await tenantDb.inventory.findUnique({
+                where: { id },
+                include: { bottle: true },
+            });
+
+            if (!inventoryExists) {
+                throw new NotFoundException(`Inventory with ID ${id} does not exist`);
+            }
+
+            if (inventoryExists.status !== ActionType.NEW && inventoryExists.status !== ActionType.CHECK_IN) {
+                throw new UnprocessableEntityException(`Inventory with ID ${id} is already processed or not eligible for checkout`);
+            }
+
+            // Update the inventory as checked out
+            const updatedInventory = await tenantDb.inventory.update({
+                where: { id },
+                data: {
+                    status: ActionType.CHECK_OUT,
+                    reading_type: "MANUAL",
+                    id_user: userId,
+                },
+            });
+
+            // Emit the event, without waiting for the response
+            const eventData: ActionEventDto = {
+                id_inventory: updatedInventory.id,
+                id_user: userId,
+                id_client: clientId,
+                action_type: ActionType.CHECK_OUT,
+                id_station: updatedInventory.id_station,
+                reading_type: "MANUAL",
+                new_ml: inventoryExists.remainingML, 
+                previous_ml: inventoryExists.remainingML, 
+            };
+
+            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+
+            return {
+                inventory: updatedInventory,
+            };
+
+        } catch (error) {
+            // Handle unique constraint violations and other errors
+            return this.exceptionService.handleException(error, 'processCheckoutBottle', 'inventory');
         }
     }
 }

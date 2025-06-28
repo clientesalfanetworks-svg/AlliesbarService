@@ -2,18 +2,28 @@ import { Injectable, NotFoundException, UnprocessableEntityException } from '@ne
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
 import CreateInventoryDto from './dto/createInventory.dto';
 import { ReadInventoryDto } from './dto/readInventory.dto';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EVENT_INVENTORY_CREATE, EVENT_LOW_CREATE } from '../common/event/constants';
-import { ActionEventDto, ActionType } from '../common/event/data/actionEvent.dto';
 import { ExceptionService } from 'src/common/service/exception.service';
-import { LowEventDto } from '../common/event/data/lowEvent.dto';
+import { LowsService } from 'src/lows/lows.service';
+import { InventoryActionService } from 'src/inventory-action/inventory-action.service';
+import { ActionType, CreateInventoryActionDto } from 'src/inventory-action/dto/create-action.dto';
+import { CreateLowDto } from 'src/lows/dto/create-low.dto';
+import { InventoryLabelService } from 'src/inventory-label/inventory-label.service';
+import { CreateInventoryLabelDto } from 'src/inventory-label/dto/create-inventory-label.dto';
+import { CounterService } from 'src/counter/counter.service';
+import { UpdateCounterDto } from 'src/counter/dto/update-counter.dto';
+import { CounterOperation } from 'src/counter/enum/operation';
+import { QrcodeService } from 'src/common/service/qrcode.service';
 
 @Injectable()
 export class InventoryService {
     constructor(
         private readonly tenantPrisma: TenantPrismaService,
-        private readonly eventEmitter: EventEmitter2,
-        private readonly exceptionService: ExceptionService
+        private readonly exceptionService: ExceptionService,
+        private readonly lowService: LowsService,
+        private readonly inventoryActionService: InventoryActionService,
+        private readonly inventoryLabelService: InventoryLabelService,
+        private readonly counterService: CounterService,
+        private readonly qrCodeService: QrcodeService
     ) { }
 
 
@@ -22,15 +32,17 @@ export class InventoryService {
      */
     async createInventoryBottle(data: CreateInventoryDto, clientId: number, userId: number): Promise<any> {
         try {
+            const { id_bottle, reading_type, id_station, sale_price } = data;
+
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
             // Verify if the bottle exists
             const bottleExists = await tenantDb.bottleClient.findUnique({
-                where: { id: data.id_bottle },
+                where: { id: id_bottle },
             });
 
             if (!bottleExists) {
-                throw new NotFoundException(`Bottle with ID ${data.id_bottle} does not exist`);
+                throw new NotFoundException(`Bottle with ID ${id_bottle} does not exist`);
             }
 
             const inventories: any = []; // Array to store created inventories
@@ -43,19 +55,19 @@ export class InventoryService {
                 const tempBarcode = `${bottleExists.barcode}-${uniqueId}`;
 
                 // Create the inventory record
-                const inventory = await tenantDb.inventory.create({
+                let inventory = await tenantDb.inventory.create({
                     data: {
-                        id_bottle: data.id_bottle,
+                        id_bottle,
                         id_user: userId,
-                        id_station: data.id_station,
+                        id_station,
                         barcode: tempBarcode, // skip unique constraint for now
                         QRCode: tempQRCode, // skip unique constraint for now
                         cost: data.cost || bottleExists.cost,
                         status: ActionType.NEW,
-                        sale_price: data.sale_price || bottleExists.retailPrice,
+                        sale_price: sale_price || bottleExists.retailPrice,
                         remainingML: bottleExists.milliliters,
                         photo: "",
-                        reading_type: data.reading_type,
+                        reading_type,
                         lastUseML: 0,
                         current_cost: bottleExists.cost,
                         discharge_date: new Date(),
@@ -80,19 +92,40 @@ export class InventoryService {
                     },
                 });
 
-                const eventData: ActionEventDto = {
+                const actionData: CreateInventoryActionDto = {
                     id_inventory: inventory.id,
                     id_user: userId,
                     id_client: clientId,
                     action_type: ActionType.NEW,
-                    id_station: data.id_station,
-                    reading_type: data.reading_type,
+                    id_station,
+                    reading_type,
                     new_ml: bottleExists.milliliters,
                     previous_ml: 0,
                 };
 
-                // Emit the event, without waiting for the response
-                this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+                // create inventory action
+                this.inventoryActionService.createInventoryAction(actionData);
+
+                const labelData: CreateInventoryLabelDto = {
+                    id_inventory: inventory.id,
+                }
+
+                // create a inventory label with id_inventory
+                this.inventoryLabelService.createInventoryLabel(labelData, clientId);
+
+                const countData: UpdateCounterDto = {
+                    id_bottle,
+                    id_client: clientId,
+                    quantity_bottles: 1, // increment by 1
+                    operation: CounterOperation.INCREMENT
+                };
+
+                // Emit the event to update the counter, without waiting for the response
+                this.counterService.updateCounter(countData);
+
+                const qrCode = await this.qrCodeService.generateInventoryQR(inventory.id, data.id_bottle);
+
+                inventory.QRCode = qrCode;
 
                 inventories.push(inventory);
             }
@@ -168,8 +201,8 @@ export class InventoryService {
                 },
             });
 
-            // Emit the event, without waiting for the response
-            const eventData: ActionEventDto = {
+            // create inventory action event, without waiting for the response
+            const actionData: CreateInventoryActionDto = {
                 id_inventory: updatedInventory.id,
                 id_user: userId,
                 id_client: clientId,
@@ -180,16 +213,25 @@ export class InventoryService {
                 previous_ml: inventoryExists.remainingML,
             };
 
-            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+            this.inventoryActionService.createInventoryAction(actionData);
 
-            if(remainingML === 0) {
-                // Emit low event if the bottle is finished
-                const lowEventData: LowEventDto = {
+            if (remainingML === 0) {
+                // Create a low event if the bottle is finished
+                const lowData: CreateLowDto = {
                     id_inventory: updatedInventory.id,
                     id_user: userId,
                     id_client: clientId,
                 };
-                this.eventEmitter.emit(EVENT_LOW_CREATE, lowEventData);
+                this.lowService.createLow(lowData);
+
+                const counterData: UpdateCounterDto = {
+                    id_bottle: updatedInventory.id_bottle,
+                    id_client: clientId,
+                    quantity_bottles: 1, // decrement by 1
+                    operation: CounterOperation.DECREMENT
+                }
+
+                this.counterService.updateCounter(counterData);
             }
 
             return {
@@ -211,7 +253,7 @@ export class InventoryService {
         clientId: number,
         userId: number
     ): Promise<any> {
-    
+
         try {
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
@@ -227,7 +269,7 @@ export class InventoryService {
             if (inventoryExists.status !== ActionType.CHECK_OUT) {
                 throw new UnprocessableEntityException(`Inventory with ID ${id} is not eligible for broken status`);
             }
-          
+
             let photoData = "";
             if (data.photo && data.photo.buffer) {
                 // Convertir buffer a base64 o guardar en filesystem
@@ -247,7 +289,7 @@ export class InventoryService {
             });
 
             // Emit the event, without waiting for the response
-            const eventActionData: ActionEventDto = {
+            const actionData: CreateInventoryActionDto = {
                 id_inventory: updatedInventory.id,
                 id_user: userId,
                 id_client: clientId,
@@ -258,21 +300,33 @@ export class InventoryService {
                 previous_ml: inventoryExists.remainingML,
             };
 
-            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventActionData);
+            this.inventoryActionService.createInventoryAction(actionData);
 
 
-            // Emit low event 
-            const eventLowData: LowEventDto = {
+            // create a low event if the bottle is broken
+            const lowData: CreateLowDto = {
                 id_inventory: updatedInventory.id,
                 id_user: userId,
                 id_client: clientId,
             };
 
+            this.lowService.createLow(lowData);
 
-            this.eventEmitter.emit(EVENT_LOW_CREATE, eventLowData);
+
+            const counterData: UpdateCounterDto = {
+                id_bottle: inventoryExists.id_bottle,
+                id_client: clientId,
+                quantity_bottles: 1, // decrement by 1
+                operation: CounterOperation.DECREMENT
+            };
+
+            // Emit the event to update the counter, without waiting for the response
+            this.counterService.updateCounter(counterData);
+
+            const { photo, ...dataToReturn } = updatedInventory;
 
             return {
-                inventory: updatedInventory,
+                inventory: dataToReturn,
             };
 
         } catch (error) {
@@ -301,11 +355,11 @@ export class InventoryService {
                 throw new NotFoundException(`Inventory with ID ${id} does not exist`);
             }
 
-            if (inventoryExists.status !== ActionType.NEW && inventoryExists.status !== ActionType.CHECK_IN) {
+            if (inventoryExists.status !== ActionType.NEW) {
                 throw new UnprocessableEntityException(`Inventory with ID ${id} is already processed or not eligible for courtesy`);
             }
 
-         
+
             // Update the inventory as courtesy
             const updatedInventory = await tenantDb.inventory.update({
                 where: { id },
@@ -319,7 +373,7 @@ export class InventoryService {
             });
 
             // Emit the event, without waiting for the response
-            const eventData: ActionEventDto = {
+            const actionData: CreateInventoryActionDto = {
                 id_inventory: updatedInventory.id,
                 id_user: userId,
                 id_client: clientId,
@@ -330,7 +384,17 @@ export class InventoryService {
                 previous_ml: inventoryExists.remainingML,
             };
 
-            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+            this.inventoryActionService.createInventoryAction(actionData);
+
+            const counterData: UpdateCounterDto = {
+                id_bottle: inventoryExists.id_bottle,
+                id_client: clientId,
+                quantity_bottles: 1, // decrement by 1
+                operation: CounterOperation.DECREMENT
+            };
+
+            // Emit the event to update the counter, without waiting for the response
+            this.counterService.updateCounter(counterData);
 
             return {
                 inventory: updatedInventory,
@@ -377,18 +441,18 @@ export class InventoryService {
             });
 
             // Emit the event, without waiting for the response
-            const eventData: ActionEventDto = {
+            const actionData: CreateInventoryActionDto = {
                 id_inventory: updatedInventory.id,
                 id_user: userId,
                 id_client: clientId,
                 action_type: ActionType.CHECK_OUT,
                 id_station: updatedInventory.id_station,
                 reading_type: "MANUAL",
-                new_ml: inventoryExists.remainingML, 
-                previous_ml: inventoryExists.remainingML, 
+                new_ml: inventoryExists.remainingML,
+                previous_ml: inventoryExists.remainingML,
             };
 
-            this.eventEmitter.emit(EVENT_INVENTORY_CREATE, eventData);
+            this.inventoryActionService.createInventoryAction(actionData);
 
             return {
                 inventory: updatedInventory,

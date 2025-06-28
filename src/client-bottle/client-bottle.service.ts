@@ -4,9 +4,8 @@ import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
 import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
 import { BottleLabelService } from 'src/bottle-label/bottle-label.service';
 import { randomInt } from 'crypto';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EVENT_COUNTER_CREATE } from 'src/common/event/constants';
-import { CreateCounterEventDto } from 'src/common/event/data/counterEvent.dto';
+import { CounterService } from 'src/counter/counter.service';
+import { CreateCounterDto } from 'src/counter/dto/create-counter.dto';
 
 @Injectable()
 export class ClientBottleService {
@@ -15,7 +14,7 @@ export class ClientBottleService {
   constructor(
     private tenantPrisma: TenantPrismaService,
     private bottleLabelService: BottleLabelService,
-    private readonly eventEmitter: EventEmitter2
+    private readonly counterService: CounterService
   ) { }
 
   /**
@@ -55,12 +54,12 @@ export class ClientBottleService {
       this.logger.log(`Botella creada para cliente ${clientId}: ${newBottle.name}`);
 
       // Emitir evento para crear contador de botellas
-      const counterEventData: CreateCounterEventDto = {
+      const counterData: CreateCounterDto = {
         id_bottle: newBottle.id,
         id_client: clientId,
       }
 
-      this.eventEmitter.emit(EVENT_COUNTER_CREATE, counterEventData);
+      this.counterService.createCounter(counterData);
 
       return newBottle;
     } catch (error) {

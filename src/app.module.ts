@@ -16,12 +16,16 @@ import { InventoryModule } from './inventory/inventory.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { APP_FILTER } from '@nestjs/core';
 import { CriticalExceptionFilter } from './common/filter/critical-exception.filter';
+import { InventoryActionModule } from './inventory-action/inventory-action.module';
+import { LowsModule } from './lows/lows.module';
+import { CounterModule } from './counter/counter.module';
+import { InventoryLabelModule } from './inventory-label/inventory-label.module';
 
 @Module({
   imports: [PrismaModule, DatabaseModule, EventEmitterModule.forRoot({
     maxListeners: 1,
     ignoreErrors: false
-  }), ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule, StationModule, InventoryModule,],
+  }), ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule, StationModule, InventoryModule, InventoryActionModule, LowsModule, CounterModule, InventoryLabelModule,],
   providers: [QrcodeService, {
     provide: APP_FILTER,
     useClass: CriticalExceptionFilter,

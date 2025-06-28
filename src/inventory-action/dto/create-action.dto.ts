@@ -1,4 +1,4 @@
-export class ActionEventDto{
+export class CreateInventoryActionDto{
     id_client: number;
     id_inventory: number;
     id_user: number;

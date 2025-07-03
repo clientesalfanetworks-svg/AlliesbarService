@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { PrismaModule } from '../prisma/prisma.module';
 import { SuperUserModule } from 'src/super-user/super-user.module';
+import { TokenService } from './token/token.service';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { SuperUserModule } from 'src/super-user/super-user.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, TokenService],
   exports: [AuthService, JwtModule],
 })
 export class AuthModule {}

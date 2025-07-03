@@ -54,7 +54,6 @@ export class BottleService {
       // Log and throw other errors
       this.logger.error(`Error al crear botella global: ${error.message}`);
       return this.exepcionService.handleException(error, 'create','bottle')
-      throw error;
     }
   }
 

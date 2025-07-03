@@ -1,6 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantPrismaService } from '../../prisma/tenant-prisma.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { CounterService } from 'src/counter/counter.service';
+import { CreateCounterDto } from 'src/counter/dto/create-counter.dto';
 
 @Injectable()
 export class BottleSyncService {
@@ -9,6 +12,7 @@ export class BottleSyncService {
     constructor(
         private prisma: PrismaService,
         private tenantPrisma: TenantPrismaService,
+        private counterService: CounterService,
     ) { }
 
     /**
@@ -108,6 +112,14 @@ export class BottleSyncService {
                                 id_bottle: newBottle.id,
                             }
                         })
+
+
+                        const counterEventData: CreateCounterDto = {
+                            id_bottle: newBottle.id,
+                            id_client: clientId
+                        }
+                      
+                        this.counterService.createCounter(counterEventData);
                         results.created++;
                     } else {
                         // La botella existe, actualizar si es necesario

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantPrismaService } from '../../prisma/tenant-prisma.service';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CounterService } from 'src/counter/counter.service';
 import { CreateCounterDto } from 'src/counter/dto/create-counter.dto';
 

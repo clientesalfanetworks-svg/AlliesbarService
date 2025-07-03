@@ -78,6 +78,7 @@ export class ExceptionService {
         error: 'Not Found'
       };
     }
+
     
     // Default is to rethrow the error
     throw error;

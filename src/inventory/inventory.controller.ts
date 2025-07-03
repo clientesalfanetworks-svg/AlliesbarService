@@ -1,4 +1,4 @@
-import { Body, Controller, FileTypeValidator, MaxFileSizeValidator, Param, ParseFilePipe, ParseIntPipe, Patch, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, FileTypeValidator, Get, MaxFileSizeValidator, Param, ParseFilePipe, ParseIntPipe, Patch, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import CreateInventoryDto from './dto/createInventory.dto';
 import { InventoryService } from './inventory.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
@@ -24,6 +24,12 @@ export class InventoryController {
         const clientId = req.user.clientId;
         const userId = req.user.userId;
         return this.inventoryService.createInventoryBottle(data, clientId, userId);
+    }
+
+    //prueba de get 
+    @Get('get/:id')
+    async getInventory(@Param('id', new ParseIntPipe()) id: number) {
+        return "Inventory bottle with ID: " + id;
     }
 
 

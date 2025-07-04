@@ -11,6 +11,7 @@ async function bootstrap() {
   const allowedOrigins = [
     'https://alliesbar.com', 
     'https://www.alliesbar.com',
+    'https://dev.alliesbar.com',
     'http://localhost:3000'
   ];
   

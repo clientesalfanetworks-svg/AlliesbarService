@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { WebAuthnCredentialService } from 'src/web-authn-credential/web-authn-credential.service';
 
 @Injectable()
 export class UsersService {
@@ -12,6 +13,8 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
+    private webAuthnCredentialService: WebAuthnCredentialService // Inyectar el servicio
+
   ) { }
 
   /**
@@ -53,7 +56,7 @@ export class UsersService {
           status: createUserDto.status as any,  // 'ACTIVE' | 'SUSPENDED'
           employe_number: createUserDto.employe_number,
           whatsapp: createUserDto.whatsapp,
-          byometric_key: createUserDto.byometric_key || `BIO-${Date.now()}`,
+          byometric_key: createUserDto.byometric_key,
           address: createUserDto.address || 'Sin dirección',
           blood_type: createUserDto.blood_type || 'No especificado',
           emergency_number: createUserDto.emergency_number || 'No especificado',
@@ -128,11 +131,12 @@ export class UsersService {
         client.url_db as string,
         clientId,
       );
-      
+
       // 3. Buscar el usuario por ID
       const user = await tenantDb.user.findUnique({
         where: { id },
         include: {
+          WebAuthnCredential: true, // Incluir credenciales biométricas
           typeUser: true, // Incluir el tipo de usuario
         },
       });
@@ -173,6 +177,7 @@ export class UsersService {
       // 3. Obtener todos los usuarios
       return tenantDb.user.findMany({
         include: {
+          WebAuthnCredential: true, // Incluir credenciales biométricas
           typeUser: true,
         },
       });
@@ -183,6 +188,7 @@ export class UsersService {
   }
   /**
    * Actualiza parcialmente un usuario en la base de datos del cliente
+   * incluyendo sus credenciales biométricas si se proporcionan
    */
   async update(id: number, updateUserDto: UpdateUserDto, clientId: number): Promise<any> {
     try {
@@ -208,8 +214,11 @@ export class UsersService {
       // Preparar datos para actualización (solo incluir campos proporcionados)
       const updateData: any = {};
 
+      // Extraer webAuthnCredential del DTO para manejo separado
+      const { webAuthnCredential, ...userData } = updateUserDto;
+
       // Procesar solo los campos que existen en el DTO
-      for (const [key, value] of Object.entries(updateUserDto)) {
+      for (const [key, value] of Object.entries(userData)) {
         if (value !== undefined) {
           // Manejar campo id_type_user específicamente
           if (key === 'id_type_user') {
@@ -228,6 +237,43 @@ export class UsersService {
         where: { id },
         data: updateData
       });
+
+      // 4. Si se proporcionan datos biométricos, actualizar/crear la credencial WebAuthn
+      if (webAuthnCredential && updateUserDto.byometric_key) {
+        // Buscar si ya existe una credencial para este usuario
+        const existingCredentials = await tenantDb.webAuthnCredential.findMany({
+          where: { id_user: id }
+        });
+
+        if (existingCredentials && existingCredentials.length > 0) {
+          // Actualizar la credencial existente
+          await this.webAuthnCredentialService.update(
+            existingCredentials[0].id,
+            {
+              ...webAuthnCredential,
+              // Aseguramos consistencia entre byometric_key y la credencial
+              publicKey: updateUserDto.byometric_key
+            },
+            clientId
+          );
+
+          this.logger.log(`Credencial WebAuthn actualizada para usuario ${id} en cliente ${clientId}`);
+        } else {
+          // Crear nueva credencial
+          await this.webAuthnCredentialService.create(
+            {
+              id_user: id,
+              publicKey: updateUserDto.byometric_key,
+              counter: webAuthnCredential.counter || 0,
+              authenticatorType: webAuthnCredential.authenticatorType || 'platform',
+              deviceName: webAuthnCredential.deviceName || 'Default Device'
+            },
+            clientId
+          );
+
+          this.logger.log(`Nueva credencial WebAuthn creada para usuario ${id} en cliente ${clientId}`);
+        }
+      }
 
       this.logger.log(`Usuario ${id} actualizado en cliente ${clientId}`);
       return updatedUser;

@@ -53,4 +53,12 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   password?: string;
+
+
+  webAuthnCredential?: {
+    publicKey: string;
+    counter: number;
+    authenticatorType: string;
+    deviceName?: string;
+  };
 }

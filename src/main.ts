@@ -6,15 +6,17 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.useGlobalPipes(new ValidationPipe());
-  
+
   // Configuración de CORS simplificada con URLs específicas
   const allowedOrigins = [
-    'https://alliesbar.com', 
+    'https://alliesbar.com',
     'https://www.alliesbar.com',
     'https://dev.alliesbar.com',
-    'http://localhost:3000'
+    'http://localhost:5173',
+    'http://192.168.1.22:5173',
+
   ];
-  
+
   app.enableCors({
     origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -23,7 +25,7 @@ async function bootstrap() {
     preflightContinue: false,
     optionsSuccessStatus: 204,
   });
-  
+
   // Configuración de Swagger
   const config = new DocumentBuilder()
     .setTitle('AlliesBar API')
@@ -31,7 +33,7 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth()
     .build();
-    
+
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document, {
     swaggerOptions: {

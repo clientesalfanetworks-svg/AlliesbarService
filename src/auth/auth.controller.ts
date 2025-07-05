@@ -3,11 +3,16 @@ import { AuthService } from './auth.service';
 import { LoginDto, LoginSuperDto } from './dto/create-auth.dto';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { TokenService } from './token/token.service';
+import { WebAuthnService } from 'src/web-authn-credential/service/webathn.service';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService, private readonly tokenService: TokenService) { }
+  constructor(private readonly authService: AuthService,
+    private readonly tokenService: TokenService,
+    private readonly webAuthnService: WebAuthnService,
+
+  ) { }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -37,5 +42,25 @@ export class AuthController {
 
     const token = authHeader.split(' ')[1];
     return this.tokenService.validateToken(token);
+  }
+
+  @Post('login-key/start')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Iniciar login con llave de seguridad' })
+  startKeyLogin() {
+    return this.webAuthnService.startLogin();
+  }
+
+  @Post('login-key/verify')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verificar y autenticar con llave de seguridad' })
+  verifyKeyLogin(@Body() data: {
+    challengeId: string, 
+    credentialId: string,
+    authenticatorData: string,
+    signature: string,
+    clientDataJSON: string
+  }) {
+    return this.webAuthnService.verifyAndLogin(data);
   }
 }

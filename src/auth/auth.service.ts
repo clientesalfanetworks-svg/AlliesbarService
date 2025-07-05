@@ -77,6 +77,7 @@ export class AuthService {
         sub: foundUser.id,
         email: foundUser.email,
         name: `${foundUser.name} ${foundUser.lastName}`,
+        byometric_key: foundUser.byometric_key, // Incluimos la llave biométrica si existe
         role: foundUser.typeUser.type,
         clientId: clientInfo.id,
       };

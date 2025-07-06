@@ -2,6 +2,8 @@ import { ApiProperty } from "@nestjs/swagger"
 import { CategoryBottle } from "@prisma/client"
 import { IsDateString, IsEnum, IsNumber, IsOptional, IsString } from "class-validator"
 import { Color, TypeBottle } from "src/bottle/dto/create-bottle.dto"
+
+
 enum CategoryBottleClient {
   WHISKEY = 'WHISKEY',
   TEQUILA = 'TEQUILA',
@@ -19,22 +21,20 @@ export class CreateClientBottleDto {
     })
     type: TypeBottle
 
-    @ApiProperty({ example: `${Object.values(CategoryBottleClient).join(', ')}`, description: 'Color of the bottle' })
+    @ApiProperty({ example: `${Object.values(CategoryBottleClient).join(', ')}`, description: 'Category of the bottle' })
     @IsEnum(CategoryBottleClient, {
-        message: `color must be one of the following values: ${Object.values(CategoryBottleClient).join(', ')}`
+        message: `category must be one of the following values: ${Object.values(CategoryBottleClient).join(', ')}`
     })
-    @IsString()
-    category:CategoryBottleClient 
+    category: CategoryBottleClient
     
     @ApiProperty({ example: 'Brand Name', description: 'Brand of the bottle' })
     @IsString()
     brand: string
     
-    @ApiProperty({ example: `${Object.values(Color).join(', ')}`, description: 'Category of the bottle' })
+     @ApiProperty({ example: `${Object.values(Color).join(', ')}`, description: 'Color of the bottle' })
     @IsEnum(Color, {
-        message: `category must be one of the following values: ${Object.values(Color).join(', ')}`
+        message: `color must be one of the following values: ${Object.values(Color).join(', ')}`
     }) 
-    @IsString()
     color: Color
     
     @ApiProperty({ example: '750', description: 'Volume in milliliters' })

@@ -31,6 +31,7 @@ export class BottleLabelService {
       const bottles = await tenantDb.bottleLabel.findMany();
       const bottlesWithQR = await Promise.all(bottles.map(async (bottle) => {
         const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(`allies-bar://bottles/${bottle.QR}`);
+        
         return {
           id: bottle.id,
           QR: qrCodeUrl,

@@ -47,10 +47,13 @@ model WebAuthnCredential {
   id                Int       @id @default(autoincrement())
   id_user           Int
   user              User      @relation(fields: [id_user], references: [id])
+  credentialId      String?   @unique // Nuevo campo para almacenar ID único
   publicKey         String
   counter           Int       @default(0)
   authenticatorType String
   deviceName        String?
+  deviceInfo        Json?     @default("{}")  // Nuevo campo para info de dispositivo
+  isDiscoverable    Boolean   @default(false) // Nuevo campo para resident key
   lastUsedAt        DateTime?
   createdAt         DateTime  @default(now())
 }

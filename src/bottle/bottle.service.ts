@@ -29,7 +29,7 @@ export class BottleService {
           brand: createBottleDto.brand,
           cost: createBottleDto.cost,
           photo: createBottleDto.photo,
-          color: createBottleDto.color,
+          color: createBottleDto.color as any, // Type assertion to handle enum mismatch
           category: createBottleDto.category,
           milliliters: createBottleDto.milliliters,
           height: createBottleDto.height,

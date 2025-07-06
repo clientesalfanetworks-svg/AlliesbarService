@@ -2,10 +2,18 @@
 
 source .env
 
+# Extraer DB_NAME de DATABASE_URL si no está definido explícitamente
+if [ -z "$DB_NAME" ]; then
+    DB_NAME=$(echo $DATABASE_URL | sed -n 's/.*\/\([^?]*\).*/\1/p')
+    echo "📊 Usando base de datos: $DB_NAME (extraído de DATABASE_URL)"
+else
+    echo "📊 Usando base de datos: $DB_NAME (de variable DB_NAME)"
+fi
+
 echo "🚀 Iniciando migración automática con preservación de datos..."
 
 # Obtener lista de clientes activos
-CLIENT_DATA=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} AlliesBar -e "SELECT id, url_db FROM Client WHERE db_status = 'ACTIVE' AND url_db IS NOT NULL;" --batch --skip-column-names)
+CLIENT_DATA=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -e "SELECT id, url_db FROM Client WHERE db_status = 'ACTIVE' AND url_db IS NOT NULL;" --batch --skip-column-names)
 
 if [ -z "$CLIENT_DATA" ]; then
     echo "❌ No se encontraron clientes activos"

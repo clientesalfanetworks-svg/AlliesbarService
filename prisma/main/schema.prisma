@@ -102,7 +102,7 @@ enum StatusNotification {
 
 enum Color {
   BLACK
-  WHITHE
+  WHITE
 }
 
 enum CategoryBottle {

@@ -15,7 +15,7 @@ export enum CategoryBottle {
 
 export enum Color {
     BLACK = 'BLACK',
-    WHITHE = 'WHITHE',
+    WHITE = 'WHITE',
 }
 
 export class CreateBottleDto {

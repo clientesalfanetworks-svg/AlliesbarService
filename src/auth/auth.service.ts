@@ -121,13 +121,12 @@ export class AuthService {
       // Generar token JWT
       const payload = {
         sub: superUser.id,
-        email_personal: superUser.email_personal,
+        email: superUser.email_personal,
         name: superUser.name,
         role: 'SUPER_ADMIN', // Rol fijo para super usuarios
         isSuperAdmin: true,  // Flag para identificar super usuarios
       };
 
-      this.logger.log(`Super Admin ${superUser.email_personal} autenticado`);
 
       return {
         access_token: this.jwtService.sign(payload),

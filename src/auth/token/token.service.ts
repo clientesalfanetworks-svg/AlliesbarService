@@ -106,7 +106,7 @@ export class TokenService {
         where: { id: userId },
       });
 
-      if (!superAdmin || superAdmin.username !== email) {
+      if (!superAdmin || superAdmin.email_personal !== email) {
         this.logger.warn(`SuperAdmin ${userId} no encontrado o email no coincide`);
         throw new UnauthorizedException('SuperAdmin no encontrado');
       }

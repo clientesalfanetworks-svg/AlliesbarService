@@ -20,9 +20,10 @@ import { LowsModule } from './lows/lows.module';
 import { CounterModule } from './counter/counter.module';
 import { InventoryLabelModule } from './inventory-label/inventory-label.module';
 import { WebAuthnCredentialModule } from './web-authn-credential/web-authn-credential.module';
+import { NotificationClientModule } from './notification-client/notification-client.module';
 
 @Module({
-  imports: [PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule, StationModule, InventoryModule, InventoryActionModule, LowsModule, CounterModule, InventoryLabelModule, WebAuthnCredentialModule,],
+  imports: [PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule, StationModule, InventoryModule, InventoryActionModule, LowsModule, CounterModule, InventoryLabelModule, WebAuthnCredentialModule, NotificationClientModule,],
   providers: [QrcodeService, {
     provide: APP_FILTER,
     useClass: CriticalExceptionFilter,

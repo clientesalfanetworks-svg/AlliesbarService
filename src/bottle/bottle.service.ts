@@ -44,16 +44,17 @@ export class BottleService {
         },
       });
 
-      const newUpdate = await this.update(newBottle.id, { QRCode: `${newBottle.id}` })
-
+      const newUpdate = await this.prisma.bottle.update({
+        where: { id: newBottle.id },
+        data: { QRCode: `${newBottle.id}` }
+      })
+      await this.createBottleNotification(newBottle);
       this.logger.log(`Botella global creada: ${newBottle.name}`);
-      await this.createBottleNotification(newBottle); // Create notification for the new bottle
-
       return newUpdate;
     } catch (error) {
       // Log and throw other errors
       this.logger.error(`Error al crear botella global: ${error.message}`);
-      return this.exepcionService.handleException(error, 'create','bottle')
+      return this.exepcionService.handleException(error, 'create', 'bottle')
     }
   }
 
@@ -162,9 +163,9 @@ export class BottleService {
       await this.createBottleNotification(updatedBottle, true); // Create notification for the updated bottle
       return updatedBottle;
     } catch (error) {
-    // Log and throw other errors
+      // Log and throw other errors
       this.logger.error(`Error al crear botella global: ${error.message}`);
-      return this.exepcionService.handleException(error,'update','bottle')
+      return this.exepcionService.handleException(error, 'update', 'bottle')
       throw error;
     }
   }

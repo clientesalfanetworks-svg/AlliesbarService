@@ -10,7 +10,7 @@ export class NotificationService {
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
-  ) {}
+  ) { }
 
   /**
    * Creates a notification in the super database and propagates it to all client databases
@@ -22,7 +22,7 @@ export class NotificationService {
         data: {
           message: createNotificationDto.message,
           status: createNotificationDto.status,
-          id_super:createNotificationDto.id_super          // Add other fields from the DTO as needed
+          id_super: createNotificationDto.id_super          // Add other fields from the DTO as needed
         }
       });
 
@@ -56,7 +56,7 @@ export class NotificationService {
 
       // Wait for all propagations to complete
       await Promise.all(propagationPromises);
-      
+
       this.logger.log(`Notification propagated to ${clients.length} clients`);
     } catch (error) {
       this.logger.error(`Error propagating notification to clients: ${error.message}`);
@@ -70,14 +70,14 @@ export class NotificationService {
   private async createNotificationForClient(clientId: number, dbUrl: string, data: { message: string }) {
     try {
       const tenantDb = await this.tenantPrisma.getTenantConnection(dbUrl, clientId);
-      
+
       await tenantDb.notificationClient.create({
         data: {
           message: data.message,
           status: 'UNREAD', // Default status for new notifications
         }
       });
-      
+
       this.logger.log(`Notification created for client ${clientId}`);
     } catch (error) {
       this.logger.error(`Failed to create notification for client ${clientId}: ${error.message}`);
@@ -107,11 +107,11 @@ export class NotificationService {
       const notification = await this.prisma.notification.findUnique({
         where: { id },
       });
-      
+
       if (!notification) {
         return { message: `Notification with ID ${id} not found`, status: 404 };
       }
-      
+
       return notification;
     } catch (error) {
       this.logger.error(`Error fetching notification ${id}: ${error.message}`);
@@ -128,11 +128,11 @@ export class NotificationService {
       const existingNotification = await this.prisma.notification.findUnique({
         where: { id },
       });
-      
+
       if (!existingNotification) {
         return { message: `Notification with ID ${id} not found`, status: 404 };
       }
-      
+
       // Update in super database
       const updatedNotification = await this.prisma.notification.update({
         where: { id },
@@ -171,7 +171,7 @@ export class NotificationService {
 
       // Wait for all updates to complete
       await Promise.all(updatePromises);
-      
+
       this.logger.log(`Notification updated in ${clients.length} clients`);
     } catch (error) {
       this.logger.error(`Error updating notification in clients: ${error.message}`);
@@ -185,21 +185,24 @@ export class NotificationService {
   private async updateNotificationForClient(clientId: number, dbUrl: string, data: { oldMessage: string, newMessage: string }) {
     try {
       const tenantDb = await this.tenantPrisma.getTenantConnection(dbUrl, clientId);
-      
+
       // Find the notification by matching the message
       const clientNotifications = await tenantDb.notificationClient.findMany({
         where: {
           message: data.oldMessage,
         },
       });
-      
+
       if (clientNotifications.length > 0) {
         // Update all matching notifications
         await Promise.all(
-          clientNotifications.map(notification => 
+          clientNotifications.map(notification =>
             tenantDb.notificationClient.update({
               where: { id: notification.id },
-              data: { message: data.newMessage },
+              data: {
+                message: data.newMessage,
+                status: 'UNREAD',
+              },
             })
           )
         );
@@ -228,11 +231,11 @@ export class NotificationService {
       const notification = await this.prisma.notification.findUnique({
         where: { id },
       });
-      
+
       if (!notification) {
         return { message: `Notification with ID ${id} not found`, status: 404 };
       }
-      
+
       // Delete from super database
       await this.prisma.notification.delete({
         where: { id },
@@ -265,7 +268,7 @@ export class NotificationService {
 
       // Wait for all deletions to complete
       await Promise.all(deletePromises);
-      
+
       this.logger.log(`Notification removed from ${clients.length} clients`);
     } catch (error) {
       this.logger.error(`Error removing notification from clients: ${error.message}`);
@@ -279,16 +282,16 @@ export class NotificationService {
   private async removeNotificationFromClient(clientId: number, dbUrl: string, message: string) {
     try {
       const tenantDb = await this.tenantPrisma.getTenantConnection(dbUrl, clientId);
-      
+
       // Find notifications with matching message
       const clientNotifications = await tenantDb.notificationClient.findMany({
         where: { message },
       });
-      
+
       if (clientNotifications.length > 0) {
         // Delete all matching notifications
         await Promise.all(
-          clientNotifications.map(notification => 
+          clientNotifications.map(notification =>
             tenantDb.notificationClient.delete({
               where: { id: notification.id },
             })
@@ -318,7 +321,7 @@ export class NotificationService {
       }
 
       const tenantDb = await this.tenantPrisma.getTenantConnection(client.url_db as string, clientId);
-      
+
       return await tenantDb.notificationClient.findMany({
         orderBy: { createdAt: 'desc' },
       });
@@ -343,7 +346,7 @@ export class NotificationService {
       }
 
       const tenantDb = await this.tenantPrisma.getTenantConnection(client.url_db as string, clientId);
-      
+
       return await tenantDb.notificationClient.update({
         where: { id: notificationId },
         data: { status },

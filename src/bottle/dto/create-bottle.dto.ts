@@ -69,10 +69,6 @@ export class CreateBottleDto {
     barcode: string;
 
 
-    @ApiProperty({ example: 'https://example.com/qrcode.png' })
-    @IsString()
-    QRCode: string;
-
     @ApiProperty({ example: '2023-10-01', description: 'Date in YYYY-MM-DD format' })
     @IsDateString({ strict: true }, { message: 'productionDate must be a valid date string in YYYY-MM-DD format' })
     @IsOptional()

@@ -36,7 +36,7 @@ export class BottleService {
           countryOfOrigin: createBottleDto.countryOfOrigin,
           manufacture: createBottleDto.manufacture,
           barcode: createBottleDto.barcode,
-          QRCode: createBottleDto.QRCode,
+          QRCode: "", // empty initially, will be updated later
           productionDate: createBottleDto.productionDate,
           container: createBottleDto.container,
           retailPrice: createBottleDto.retailPrice,
@@ -44,7 +44,7 @@ export class BottleService {
         },
       });
 
-      const newUpdate = await this.update(newBottle.id, { QRCode: `${newBottle.id}` })
+      const newUpdate = await this.update(newBottle.id, { Qrcode: `${newBottle.id}` })
 
       this.logger.log(`Botella global creada: ${newBottle.name}`);
       await this.createBottleNotification(newBottle); // Create notification for the new bottle

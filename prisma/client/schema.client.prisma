@@ -15,31 +15,47 @@ datasource db {
 }
 
 model User {
-  id               Int             @id @default(autoincrement())
-  name             String
-  lastName         String
-  email            String          @unique
-  post             String
-  status           Status
-  employe_number   String          @unique
-  whatsapp         String          @unique
-  byometric_key    String          @unique
-  address          String
-  password         String
-  client_id        Int
-  blood_type       String
-  emergency_number String
-  id_type_user     Int
-  typeUser         TypeUser        @relation(fields: [id_type_user], references: [id])
-  bottles          BottleClient[]
-  permissions      Permission[]
-  inventories      Inventory[]
-  typeStations     TypeStation[]
-  events           Event[]
-  Low              Low[]
-  Sale             Sale[]
-  Configuration    Configuration[]
-  actions           InventoryAction[]
+  id                 Int                  @id @default(autoincrement())
+  name               String
+  lastName           String
+  email              String               @unique
+  post               String
+  status             Status
+  employe_number     String               @unique
+  whatsapp           String               @unique
+  byometric_key      String?
+  address            String
+  password           String
+  client_id          Int
+  blood_type         String
+  emergency_number   String
+  id_type_user       Int
+  typeUser           TypeUser             @relation(fields: [id_type_user], references: [id])
+  bottles            BottleClient[]
+  permissions        Permission[]
+  inventories        Inventory[]
+  typeStations       TypeStation[]
+  events             Event[]
+  Low                Low[]
+  Sale               Sale[]
+  Configuration      Configuration[]
+  actions            InventoryAction[]
+  WebAuthnCredential WebAuthnCredential[]
+}
+
+model WebAuthnCredential {
+  id                Int       @id @default(autoincrement())
+  id_user           Int
+  user              User      @relation(fields: [id_user], references: [id])
+  credentialId      String?   @unique // Nuevo campo para almacenar ID único
+  publicKey         String
+  counter           Int       @default(0)
+  authenticatorType String
+  deviceName        String?
+  deviceInfo        Json?     @default("{}")  // Nuevo campo para info de dispositivo
+  isDiscoverable    Boolean   @default(false) // Nuevo campo para resident key
+  lastUsedAt        DateTime?
+  createdAt         DateTime  @default(now())
 }
 
 model TypeUser {
@@ -63,11 +79,11 @@ model BottleClient {
   QRCode          String               @unique
   productionDate  DateTime             @db.Date
   photo           String
-  cost            Int 
+  cost            Int
   container       String
   retailPrice     Int
   id_user         Int
-  global_id       Int              @unique
+  global_id       Int                  @unique
   user            User                 @relation(fields: [id_user], references: [id])
   Inventory       Inventory[]
   BottleLabel     BottleLabel[]
@@ -77,7 +93,7 @@ model BottleClient {
 model BottleLabel {
   id        Int          @id @default(autoincrement())
   QR        String
-  id_bottle Int @unique
+  id_bottle Int          @unique
   bottle    BottleClient @relation(fields: [id_bottle], references: [id])
 }
 
@@ -113,23 +129,23 @@ model Inventory {
   BottlesStations BottlesStations[]
   Low             Low[]
   Sale            Sale[]
-  actions InventoryAction[]
+  actions         InventoryAction[]
 }
 
 model InventoryAction {
-  id              Int               @id @default(autoincrement())
+  id              Int              @id @default(autoincrement())
   id_inventory    Int
-  inventory       Inventory         @relation(fields: [id_inventory], references: [id])
-  action_type   StatusInventory
+  inventory       Inventory        @relation(fields: [id_inventory], references: [id])
+  action_type     StatusInventory
   previous_status StatusInventory?
   previous_ml     Float?
   new_ml          Float
   id_user         Int
-  user            User              @relation(fields: [id_user], references: [id])
+  user            User             @relation(fields: [id_user], references: [id])
   id_station      Int?
-  station         TypeStation?      @relation(fields: [id_station], references: [id])
+  station         TypeStation?     @relation(fields: [id_station], references: [id])
   reading_type    String
-  movement_date   DateTime          @default(now())
+  movement_date   DateTime         @default(now())
   movement_time   String
 }
 
@@ -180,7 +196,7 @@ model BottlesStations {
 
 model Low {
   id           Int       @id @default(autoincrement())
-  date         DateTime  @db.Date @default(now())
+  date         DateTime  @default(now()) @db.Date
   time         String
   id_inventory Int
   inventory    Inventory @relation(fields: [id_inventory], references: [id])
@@ -258,11 +274,11 @@ model Configuration {
 }
 
 model Count {
-  id             Int           @id @default(autoincrement())
-  id_bottle    Int  
-  bottle       BottleClient    @relation(fields: [id_bottle], references: [id])
+  id             Int          @id @default(autoincrement())
+  id_bottle      Int
+  bottle         BottleClient @relation(fields: [id_bottle], references: [id])
   number_bottles Int
-  update_at      DateTime      @default(now())
+  update_at      DateTime     @default(now())
   status         StatusCount
 }
 
@@ -304,8 +320,8 @@ enum StatusEvent {
 
 enum StatusInventory {
   NEW
-  CHECK_OUT     // Sacado del inventario
-  CHECK_IN      // Devuelto al inventario
+  CHECK_OUT // Sacado del inventario
+  CHECK_IN // Devuelto al inventario
   BROKEN
   COURTESY
   FINISHED

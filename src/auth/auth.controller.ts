@@ -1,13 +1,19 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, Headers, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, Get, Headers, UnauthorizedException, UseGuards, Request, Param, Delete } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto, LoginSuperDto } from './dto/create-auth.dto';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { TokenService } from './token/token.service';
+import { WebAuthnService } from 'src/web-authn-credential/service/webathn.service';
+import { JwtAuthGuard } from './guard/wt-auth.guard'; 
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService, private readonly tokenService: TokenService) { }
+  constructor(
+    private readonly authService: AuthService,
+    private readonly tokenService: TokenService,
+    private readonly webAuthnService: WebAuthnService,
+  ) {}
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -37,5 +43,92 @@ export class AuthController {
 
     const token = authHeader.split(' ')[1];
     return this.tokenService.validateToken(token);
+  }
+
+  // WebAuthn - Login con llave biométrica
+  @Post('login-key/start')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Iniciar login con llave de seguridad' })
+  startKeyLogin() {
+    return this.webAuthnService.startLogin();
+  }
+
+  @Post('login-key/verify')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verificar y autenticar con llave de seguridad' })
+  verifyKeyLogin(@Body() data: {
+    challengeId: string, 
+    credentialId: string,
+    authenticatorData: string,
+    signature: string,
+    clientDataJSON: string
+  }) {
+    return this.webAuthnService.verifyAndLogin(data);
+  }
+
+  // WebAuthn - Registro de credenciales (Nuevos endpoints)
+  @Post('webauthn/start-registration')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Iniciar registro de credencial biométrica' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Inicio de registro exitoso' })
+  async startWebAuthnRegistration(@Request() req) {
+    return this.webAuthnService.startRegistration(req.user.sub, req.user.clientId);
+  }
+  
+  @Post('webauthn/complete-registration')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Completar registro de credencial biométrica' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Registro completado exitosamente' })
+  async completeWebAuthnRegistration(
+    @Body() data: any,
+    @Request() req
+  ) {
+    return this.webAuthnService.completeRegistration(data, req.user.clientId);
+  }
+  
+  @Post('webauthn/register')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Registrar credencial biométrica (método directo)' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Credencial registrada exitosamente' })
+  async registerWebAuthnCredential(
+    @Body() credentialData: any,
+    @Request() req
+  ) {
+    return this.webAuthnService.registerCredential(
+      req.user.sub,
+      credentialData,
+      req.user.clientId
+    );
+  }
+  
+  @Get('webauthn/credentials')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Obtener credenciales biométricas del usuario' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Credenciales obtenidas exitosamente' })
+  async getUserCredentials(@Request() req) {
+    return this.webAuthnService.getUserCredentials(req.user.sub, req.user.clientId);
+  }
+  
+  @Delete('webauthn/credentials/:id')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Eliminar una credencial biométrica' })
+  @ApiParam({ name: 'id', description: 'ID de la credencial a eliminar' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Credencial eliminada exitosamente' })
+  async deleteCredential(@Param('id') id: string, @Request() req) {
+    return this.webAuthnService.deleteCredential(
+      parseInt(id), 
+      req.user.sub, 
+      req.user.clientId
+    );
   }
 }

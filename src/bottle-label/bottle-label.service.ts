@@ -7,7 +7,9 @@ import { QrcodeService } from 'src/common/service/qrcode.service';
 
 @Injectable()
 export class BottleLabelService {
-  constructor(private prisma: PrismaService, private tenantPrisma: TenantPrismaService, private qrcodeService: QrcodeService) { }
+  constructor(
+    private tenantPrisma: TenantPrismaService,
+    private qrcodeService: QrcodeService) { }
 
   async create(createBottleLabelDto: CreateBottleLabelDto, clientId: number, userId: number) {
     try {
@@ -31,7 +33,7 @@ export class BottleLabelService {
       const bottles = await tenantDb.bottleLabel.findMany();
       const bottlesWithQR = await Promise.all(bottles.map(async (bottle) => {
         const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(`allies-bar://bottles/${bottle.QR}`);
-        
+
         return {
           id: bottle.id,
           QR: qrCodeUrl,

@@ -107,7 +107,6 @@ export class DatabaseService {
           status: Status.ACTIVE,
           employe_number: 'ADMIN-001',
           whatsapp: client.whatsapp || '',
-          byometric_key: `ADMIN-${Date.now()}`,
           address: 'Dirección principal',
           blood_type: 'No especificado',
           emergency_number: 'No especificado',

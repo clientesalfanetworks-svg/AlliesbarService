@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantPrismaService } from '../../prisma/tenant-prisma.service';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CounterService } from 'src/counter/counter.service';
 import { CreateCounterDto } from 'src/counter/dto/create-counter.dto';
+import { ClientLabelBottleService } from 'src/client-label-bottle/client-label-bottle.service';
 
 @Injectable()
 export class BottleSyncService {
@@ -13,6 +13,7 @@ export class BottleSyncService {
         private prisma: PrismaService,
         private tenantPrisma: TenantPrismaService,
         private counterService: CounterService,
+        private clientLabelBottleService: ClientLabelBottleService,   
     ) { }
 
     /**
@@ -22,17 +23,8 @@ export class BottleSyncService {
      */
     async syncBottlesToClient(clientId: number, userId: number, options?: { onlyActive?: boolean, selectedIds?: number[] }) {
         try {
-            // 1. Obtener la conexión a la base de datos del cliente
-            const client = await this.prisma.client.findUnique({
-                where: { id: clientId },
-                select: { url_db: true },
-            });
-
-            if (!client?.url_db) {
-                return { message: `Cliente con ID ${clientId} no encontrado o sin base de datos`, status: 404 };
-            }
-
-            const tenantDb = await this.tenantPrisma.getTenantConnection(client.url_db as string, clientId);
+          
+            const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
             // 2. Determinar qué botellas sincronizar
             let whereClause: any = {};
@@ -106,12 +98,10 @@ export class BottleSyncService {
                             where: { id: newBottle.id },
                             data: { QRCode: `${newBottle.id}` }, // Actualizar QRCode con el ID de la botella
                         });
-                        await tenantDb.bottleLabel.create({
-                            data:{
-                                QR: `${newBottle.id}`,
-                                id_bottle: newBottle.id,
-                            }
-                        })
+                        await this.clientLabelBottleService.create({
+                            QR: `${newBottle.id}`,
+                            id_bottle: newBottle.id,
+                        }, clientId);
 
 
                         const counterEventData: CreateCounterDto = {

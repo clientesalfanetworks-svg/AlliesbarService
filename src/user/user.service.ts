@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { WebAuthnCredentialService } from 'src/web-authn-credential/web-authn-credential.service';
 
 @Injectable()
 export class UsersService {
@@ -12,6 +13,8 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
+    private webAuthnCredentialService: WebAuthnCredentialService // Inyectar el servicio
+
   ) { }
 
   /**
@@ -19,31 +22,12 @@ export class UsersService {
    */
   async create(createUserDto: CreateUserDto, clientId: number): Promise<any> {
     try {
-      // 1. Obtener información del cliente
-      const client = await this.prisma.client.findUnique({
-        where: { id: clientId },
-        select: { url_db: true },
-      });
-
-      if (!client) {
-        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
-      }
-
-      // 2. Conectar a la base de datos del cliente
-      if (!client.url_db) {
-        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
-      }
-      const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string,
-        clientId,
-      );
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
       let hashedPassword;
       if (createUserDto.password) {
         hashedPassword = await bcrypt.hash(createUserDto.password, 10);
       }
-
-      // 3. Crear el usuario en la BD del cliente
       const newUser = await tenantDb.user.create({
         data: {
           name: createUserDto.name,
@@ -53,7 +37,7 @@ export class UsersService {
           status: createUserDto.status as any,  // 'ACTIVE' | 'SUSPENDED'
           employe_number: createUserDto.employe_number,
           whatsapp: createUserDto.whatsapp,
-          byometric_key: createUserDto.byometric_key || `BIO-${Date.now()}`,
+          byometric_key: createUserDto.byometric_key,
           address: createUserDto.address || 'Sin dirección',
           blood_type: createUserDto.blood_type || 'No especificado',
           emergency_number: createUserDto.emergency_number || 'No especificado',
@@ -112,27 +96,11 @@ export class UsersService {
   //obtener un usuario por ID
   async findOne(id: number, clientId: number): Promise<any> {
     try {
-      // 1. Obtener información del cliente
-      const client = await this.prisma.client.findUnique({
-        where: { id: clientId },
-        select: { url_db: true },
-      });
-      if (!client) {
-        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
-      }
-      // 2. Conectar a la base de datos del cliente
-      if (!client.url_db) {
-        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
-      }
-      const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string,
-        clientId,
-      );
-      
-      // 3. Buscar el usuario por ID
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       const user = await tenantDb.user.findUnique({
         where: { id },
         include: {
+          WebAuthnCredential: true, // Incluir credenciales biométricas
           typeUser: true, // Incluir el tipo de usuario
         },
       });
@@ -151,28 +119,10 @@ export class UsersService {
    */
   async findAll(clientId: number): Promise<any> {
     try {
-      // 1. Obtener información del cliente
-      const client = await this.prisma.client.findUnique({
-        where: { id: clientId },
-        select: { url_db: true },
-      });
-
-      if (!client) {
-        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
-      }
-
-      // 2. Conectar a la base de datos del cliente
-      if (!client.url_db) {
-        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
-      }
-      const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string,
-        clientId,
-      );
-
-      // 3. Obtener todos los usuarios
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       return tenantDb.user.findMany({
         include: {
+          WebAuthnCredential: true, // Incluir credenciales biométricas
           typeUser: true,
         },
       });
@@ -183,33 +133,21 @@ export class UsersService {
   }
   /**
    * Actualiza parcialmente un usuario en la base de datos del cliente
+   * incluyendo sus credenciales biométricas si se proporcionan
    */
   async update(id: number, updateUserDto: UpdateUserDto, clientId: number): Promise<any> {
     try {
       // 1. Obtener información del cliente
-      const client = await this.prisma.client.findUnique({
-        where: { id: clientId },
-        select: { url_db: true },
-      });
-
-      if (!client) {
-        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
-      }
-
-      // 2. Conectar a la base de datos del cliente
-      if (!client.url_db) {
-        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
-      }
-      const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string,
-        clientId,
-      );
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
       // Preparar datos para actualización (solo incluir campos proporcionados)
       const updateData: any = {};
 
+      // Extraer webAuthnCredential del DTO para manejo separado
+      const { webAuthnCredential, ...userData } = updateUserDto;
+
       // Procesar solo los campos que existen en el DTO
-      for (const [key, value] of Object.entries(updateUserDto)) {
+      for (const [key, value] of Object.entries(userData)) {
         if (value !== undefined) {
           // Manejar campo id_type_user específicamente
           if (key === 'id_type_user') {
@@ -223,11 +161,48 @@ export class UsersService {
         }
       }
 
-      // 3. Actualizar el usuario con solo los campos proporcionados
+      // 2. Actualizar el usuario con solo los campos proporcionados
       const updatedUser = await tenantDb.user.update({
         where: { id },
         data: updateData
       });
+
+      // 3. Si se proporcionan datos biométricos, actualizar/crear la credencial WebAuthn
+      if (webAuthnCredential && updateUserDto.byometric_key) {
+        // Buscar si ya existe una credencial para este usuario
+        const existingCredentials = await tenantDb.webAuthnCredential.findMany({
+          where: { id_user: id }
+        });
+
+        if (existingCredentials && existingCredentials.length > 0) {
+          // Actualizar la credencial existente
+          await this.webAuthnCredentialService.update(
+            existingCredentials[0].id,
+            {
+              ...webAuthnCredential,
+              // Aseguramos consistencia entre byometric_key y la credencial
+              publicKey: updateUserDto.byometric_key
+            },
+            clientId
+          );
+
+          this.logger.log(`Credencial WebAuthn actualizada para usuario ${id} en cliente ${clientId}`);
+        } else {
+          // Crear nueva credencial
+          await this.webAuthnCredentialService.create(
+            {
+              id_user: id,
+              publicKey: updateUserDto.byometric_key,
+              counter: webAuthnCredential.counter || 0,
+              authenticatorType: webAuthnCredential.authenticatorType || 'platform',
+              deviceName: webAuthnCredential.deviceName || 'Default Device'
+            },
+            clientId
+          );
+
+          this.logger.log(`Nueva credencial WebAuthn creada para usuario ${id} en cliente ${clientId}`);
+        }
+      }
 
       this.logger.log(`Usuario ${id} actualizado en cliente ${clientId}`);
       return updatedUser;
@@ -248,26 +223,7 @@ export class UsersService {
 
   async delete(id: number, clientId: number): Promise<any> {
     try {
-      // 1. Obtener información del cliente
-      const client = await this.prisma.client.findUnique({
-        where: { id: clientId },
-        select: { url_db: true },
-      });
-
-      if (!client) {
-        return { message: `Cliente con ID ${clientId} no encontrado`, status: 404 };
-      }
-
-      // 2. Conectar a la base de datos del cliente
-      if (!client.url_db) {
-        return { message: `El cliente con ID ${clientId} no tiene una URL de base de datos válida`, status: 404 };
-      }
-      const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string,
-        clientId,
-      );
-
-      // 3. Verificar si el usuario existe
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       const existingUser = await tenantDb.user.findUnique({
         where: { id },
       });

@@ -74,9 +74,9 @@ export class CreateBottleDto {
     @IsOptional()
     productionDate: Date;
     
-    @ApiProperty({ example: 'https://example.com/photo.png' })
-    @IsUrl()
-    photo: string;
+    // @ApiProperty({ example: 'https://example.com/photo.png' })
+    // @IsUrl()
+    // photo: string;
 
     @ApiProperty({ example: 1000 })
     @IsNumber()

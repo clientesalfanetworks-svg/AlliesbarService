@@ -6,6 +6,7 @@ import { NotificationService } from 'src/notification/notification.service';
 import { StatusNotification } from '@prisma/client';
 import { QrcodeService } from 'src/common/service/qrcode.service';
 import { ExceptionService } from 'src/common/service/exception.service';
+import { ImageService } from 'src/common/service/image.service';
 
 @Injectable()
 export class BottleService {
@@ -14,13 +15,14 @@ export class BottleService {
   constructor(private prisma: PrismaService,
     private notificationService: NotificationService,
     private qrcodeService: QrcodeService,
-    private exepcionService: ExceptionService
+    private exepcionService: ExceptionService,
+    private imageService: ImageService
   ) { }
 
   /**
    * Crea una nueva botella en el catálogo maestro
    */
-  async create(createBottleDto: CreateBottleDto) {
+  async create(createBottleDto: CreateBottleDto, photo: Express.Multer.File) {
     try {
       const newBottle = await this.prisma.bottle.create({
         data: {
@@ -28,7 +30,7 @@ export class BottleService {
           type: createBottleDto.type,
           brand: createBottleDto.brand,
           cost: createBottleDto.cost,
-          photo: createBottleDto.photo,
+          photo: "", // temporal empty url photo path
           color: createBottleDto.color as any, // Type assertion to handle enum mismatch
           category: createBottleDto.category,
           milliliters: createBottleDto.milliliters,
@@ -44,10 +46,25 @@ export class BottleService {
         },
       });
 
+
+
       const newUpdate = await this.prisma.bottle.update({
         where: { id: newBottle.id },
         data: { QRCode: `${newBottle.id}` }
       })
+
+      // Handle photo upload if provided
+      if (photo) {
+        const imageUploadResult = await this.imageService.handleUpload(photo, newBottle.id);
+        // Update the bottle with the uploaded image URL
+        await this.prisma.bottle.update({
+          where: { id: newBottle.id },
+          data: { photo: imageUploadResult.url }
+        });
+        newUpdate.photo = imageUploadResult.url; // Update local reference
+      }
+
+
       await this.createBottleNotification(newBottle);
       this.logger.log(`Botella global creada: ${newBottle.name}`);
       return newUpdate;

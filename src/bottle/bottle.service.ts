@@ -6,7 +6,7 @@ import { NotificationService } from 'src/notification/notification.service';
 import { StatusNotification } from '@prisma/client';
 import { QrcodeService } from 'src/common/service/qrcode.service';
 import { ExceptionService } from 'src/common/service/exception.service';
-import { ImageService } from 'src/common/service/image.service';
+import { ImagesService } from 'src/images/images.service';
 
 @Injectable()
 export class BottleService {
@@ -16,7 +16,7 @@ export class BottleService {
     private notificationService: NotificationService,
     private qrcodeService: QrcodeService,
     private exepcionService: ExceptionService,
-    private imageService: ImageService
+    private imagesService: ImagesService
   ) { }
 
   /**
@@ -39,7 +39,7 @@ export class BottleService {
           manufacture: createBottleDto.manufacture,
           barcode: createBottleDto.barcode,
           QRCode: "", // empty initially, will be updated later
-          productionDate: createBottleDto.productionDate,
+          productionDate: createBottleDto.productionDate || new Date(),
           container: createBottleDto.container,
           retailPrice: createBottleDto.retailPrice,
           id_super: createBottleDto.id_super,
@@ -55,7 +55,7 @@ export class BottleService {
 
       // Handle photo upload if provided
       if (photo) {
-        const imageUploadResult = await this.imageService.handleUpload(photo, newBottle.id);
+        const imageUploadResult = await this.imagesService.handleUpload(photo, newBottle.id);
         // Update the bottle with the uploaded image URL
         await this.prisma.bottle.update({
           where: { id: newBottle.id },

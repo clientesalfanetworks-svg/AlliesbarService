@@ -1,5 +1,4 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, ConflictException, UsePipes, UploadedFile, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, UseInterceptors, BadRequestException, Res } from '@nestjs/common';
-import { Response } from 'express';
 import { BottleService } from './bottle.service';
 import { CreateBottleDto } from './dto/create-bottle.dto';
 import { UpdateBottleDto } from './dto/update-bottle.dto';
@@ -8,15 +7,15 @@ import { ApiBearerAuth, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { DateValidationPipe } from 'src/common/pipe/date-validation/date-validation.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { createBottleSchema } from './contants';
-import { ImageService } from 'src/common/service/image.service';
 import { plainToClass } from 'class-transformer';
 import { validate } from 'class-validator';
+import { ImagesService } from 'src/images/images.service';
 
 @Controller('bottle')
 @UseGuards(SuperAdminGuard)
 @ApiBearerAuth()
 export class BottleController {
-  constructor(private readonly bottleService: BottleService, private readonly imageService: ImageService) { }
+  constructor(private readonly bottleService: BottleService, private readonly imagesService: ImagesService) { }
 
   @Post()
   @ApiConsumes('multipart/form-data')
@@ -37,21 +36,21 @@ export class BottleController {
     @Req() req
   ) {
     try {
-      //  Validar que la foto esté presente
+      // Validar que la foto esté presente
       if (!photo) {
         throw new BadRequestException('La foto es requerida');
       }
-
-      //  Extraer datos del form-data y transformar tipos
+  
+      // Extraer datos del form-data y transformar tipos
       const formData = this.transformFormData(req.body);
       
-      //  Crear instancia del DTO desde form-data
+      // Crear instancia del DTO desde form-data
       const createBottleDto = plainToClass(CreateBottleDto, {
         ...formData,
-        id_super: req.user.sub // Agregar desde JWT
+        id_super: req.user.sub
       });
-
-      //  Validar usando class-validator (reutiliza las validaciones del DTO)
+  
+      // Validar usando class-validator
       const validationErrors = await validate(createBottleDto);
       
       if (validationErrors.length > 0) {
@@ -61,8 +60,7 @@ export class BottleController {
         
         throw new BadRequestException(`Errores de validación: ${errorMessages}`);
       }
-
-      // Ahora usar el DTO validado normalmente
+  
       const response = await this.bottleService.create(createBottleDto, photo);
       
       if (response['status'] === 409) {
@@ -70,7 +68,7 @@ export class BottleController {
       }
       
       return response;
-
+  
     } catch (error) {
       if (error instanceof BadRequestException || error instanceof ConflictException) {
         throw error;
@@ -78,7 +76,6 @@ export class BottleController {
       throw new BadRequestException(`Error al procesar la solicitud: ${error.message}`);
     }
   }
-
     /**
    * Método auxiliar para transformar datos de form-data a tipos correctos
    */
@@ -105,14 +102,6 @@ export class BottleController {
       }
     });
 
-    // Campo fecha
-    if (formData.productionDate) {
-      const date = new Date(formData.productionDate);
-      if (isNaN(date.getTime())) {
-        throw new BadRequestException('productionDate debe ser una fecha válida en formato YYYY-MM-DD');
-      }
-      transformed.productionDate = date;
-    }
 
     return transformed;
   }
@@ -123,23 +112,7 @@ export class BottleController {
     return this.bottleService.findAll();
   }
 
-  // Endpoint protegido para servir imágenes
-  @Get('image/:filename')
-  async getImage(@Param('filename') filename: string, @Res() res: Response, @Req() req) {
-    try {
-      const { buffer, mimetype } = await this.imageService.getImage(filename);
 
-      res.set({
-        'Content-Type': mimetype,
-        'Content-Length': buffer.length,
-        'Cache-Control': 'public, max-age=3600', // Cache por 1 hora
-      });
-
-      res.send(buffer);
-    } catch (error) {
-      res.status(404).json({ message: 'Imagen no encontrada' });
-    }
-  }
 
   @Get(':id')
   findOne(@Param('id') id: string) {

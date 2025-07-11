@@ -12,8 +12,8 @@ export interface ImageUploadResult {
 }
 
 @Injectable()
-export class ImageService {
-  private readonly logger = new Logger(ImageService.name);
+export class ImagesService {
+  private readonly logger = new Logger(ImagesService.name);
   private readonly uploadPath = join(IMAGES_PATH, 'bottles');
   private readonly maxFileSize = 5 * 1024 * 1024; // 5MB
   private readonly allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -55,7 +55,7 @@ export class ImageService {
 
       return {
         filename,
-        url: `/api/bottles/image/${filename}`,
+        url: `/images/bottle/${filename}`,
         size: file.size,
         mimetype: file.mimetype,
       };

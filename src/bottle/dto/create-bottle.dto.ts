@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNumber, IsOptional, IsBoolean, IsUrl, IsEnum, IsDateString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsString, IsNumber, IsOptional, IsBoolean, IsUrl, IsEnum, IsDateString, Matches } from 'class-validator';
 import { join } from 'path';
 export enum TypeBottle {
     DARK_BEER = 'DARK_BEER',
@@ -70,13 +71,12 @@ export class CreateBottleDto {
 
 
     @ApiProperty({ example: '2023-10-01', description: 'Date in YYYY-MM-DD format' })
-    @IsDateString({ strict: true }, { message: 'productionDate must be a valid date string in YYYY-MM-DD format' })
+     @IsDateString({}, { 
+        message: 'productionDate must be a valid date string in YYYY-MM-DD format' 
+    })
     @IsOptional()
-    productionDate: Date;
-    
-    // @ApiProperty({ example: 'https://example.com/photo.png' })
-    // @IsUrl()
-    // photo: string;
+    productionDate?: string;
+
 
     @ApiProperty({ example: 1000 })
     @IsNumber()

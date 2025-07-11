@@ -74,7 +74,12 @@ export const createBottleSchema = {
           example: '2023-01-01',
           description: 'Production date (YYYY-MM-DD)' 
         },
+        barcode: {
+          type: 'string',
+          example: '1234567890123',
+          description: 'Barcode of the bottle (optional)'
+        }
       },
-      required: ['photo', 'name', 'type', 'category', 'brand', 'color', 'milliliters', 'height', 'countryOfOrigin', 'manufacture', 'cost', 'container' , 'productionDate', 'retailPrice'],
+      required: ['photo', 'name', 'type', 'category', 'brand', 'color', 'milliliters', 'height', 'countryOfOrigin', 'manufacture', 'cost', 'container' , 'productionDate', 'retailPrice', 'barcode'],
     },
   }

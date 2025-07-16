@@ -427,6 +427,7 @@ export class WebAuthnService {
         role: foundUser.typeUser.type,
         byometric_key: foundUser.byometric_key,
         clientId: clientInfo.id,
+        clientName: clientInfo.name,
         authMethod: 'webauthn'
       };
 

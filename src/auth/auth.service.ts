@@ -80,6 +80,7 @@ export class AuthService {
         byometric_key: foundUser.byometric_key, // Incluimos la llave biométrica si existe
         role: foundUser.typeUser.type,
         clientId: clientInfo.id,
+        clientName: clientInfo.name,
       };
 
       this.logger.log(`Usuario ${foundUser.email} autenticado en cliente ${clientInfo.name}`);

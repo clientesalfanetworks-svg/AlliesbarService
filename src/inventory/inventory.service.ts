@@ -41,6 +41,14 @@ export class InventoryService {
                 where: { id: id_bottle },
             });
 
+            const stationExists = await tenantDb.typeStation.findUnique({
+                where: { id: id_station },
+            });
+
+            if (!stationExists) {
+                throw new NotFoundException(`Station with ID ${id_station} does not exist`);
+            }
+
             if (!bottleExists) {
                 throw new NotFoundException(`Bottle with ID ${id_bottle} does not exist`);
             }
@@ -123,9 +131,9 @@ export class InventoryService {
                 // Emit the event to update the counter, without waiting for the response
                 this.counterService.updateCounter(countData);
 
-                const qrCode = await this.qrCodeService.generateInventoryQR(inventory.id, data.id_bottle);
+                // const qrCode = await this.qrCodeService.generateInventoryQR(inventory.id, data.id_bottle);
 
-                inventory.QRCode = qrCode;
+                // inventory.QRCode = qrCode;
 
                 inventories.push(inventory);
             }
@@ -136,7 +144,7 @@ export class InventoryService {
 
 
         } catch (error) {
-            // Handle unique constraint violations and other errors
+           console.error(`Error al crear inventario de botella: ${error}`);
             this.exceptionService.handleException(error, 'create', 'inventory');
         }
     }

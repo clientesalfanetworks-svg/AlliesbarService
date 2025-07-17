@@ -11,6 +11,9 @@ export class DateValidationPipe implements PipeTransform {
       
       // Fields to check for date validation
       const dateFields = ['productionDate', 'date', 'datePayment', 'validityDate'];
+
+
+      console.log("Value+++++", value);
       
       for (const key of Object.keys(transformed)) {
         if (dateFields.includes(key) && transformed[key]) {

@@ -124,7 +124,7 @@ export class AuthService {
         sub: superUser.id,
         email: superUser.email_personal,
         name: superUser.name,
-        role: 'SUPER_ADMIN', // Rol fijo para super usuarios
+        role: 'UNIVERSAL_SUPER_ADMIN', // Rol fijo para super usuarios
         isSuperAdmin: true,  // Flag para identificar super usuarios
       };
 

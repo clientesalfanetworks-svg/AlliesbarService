@@ -55,7 +55,7 @@ export class BottleService {
 
       // Handle photo upload if provided
       if (photo) {
-        const imageUploadResult = await this.imagesService.handleUpload(photo, newBottle.id);
+        const imageUploadResult = await this.imagesService.handleUpload(photo, newBottle.id, "bottles");
         // Update the bottle with the uploaded image URL
         await this.prisma.bottle.update({
           where: { id: newBottle.id },

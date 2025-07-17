@@ -13,6 +13,7 @@ import { CounterService } from 'src/counter/counter.service';
 import { UpdateCounterDto } from 'src/counter/dto/update-counter.dto';
 import { CounterOperation } from 'src/counter/enum/operation';
 import { QrcodeService } from 'src/common/service/qrcode.service';
+import { ImagesService } from 'src/images/images.service';
 
 @Injectable()
 export class InventoryService {
@@ -23,7 +24,8 @@ export class InventoryService {
         private readonly inventoryActionService: InventoryActionService,
         private readonly inventoryLabelService: InventoryLabelService,
         private readonly counterService: CounterService,
-        private readonly qrCodeService: QrcodeService
+        private readonly qrCodeService: QrcodeService,
+        private readonly imageService: ImagesService
     ) { }
 
 
@@ -270,11 +272,8 @@ export class InventoryService {
                 throw new UnprocessableEntityException(`Inventory with ID ${id} is not eligible for broken status`);
             }
 
-            let photoData = "";
-            if (data.photo && data.photo.buffer) {
-                // Convertir buffer a base64 o guardar en filesystem
-                photoData = `data:${data.photo.mimetype};base64,${data.photo.buffer.toString('base64')}`;
-            }
+
+            const imageResult = await this.imageService.handleUpload(data, id, "broken", clientId)
 
 
             // Update the inventory as broken
@@ -284,7 +283,7 @@ export class InventoryService {
                     status: ActionType.BROKEN,
                     reading_type: data.reading_type,
                     id_user: userId,
-                    photo: photoData
+                    photo: imageResult.url, // save the image filename
                 },
             });
 
@@ -461,6 +460,39 @@ export class InventoryService {
         } catch (error) {
             // Handle unique constraint violations and other errors
             return this.exceptionService.handleException(error, 'processCheckoutBottle', 'inventory');
+        }
+    }
+
+    /**
+     * Get existing bottle by ID
+     */
+    async getExistingBottleById(
+        id: number,
+        clientId: number
+    ): Promise<any> {
+        try {
+            const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+            const bottle = await tenantDb.bottleClient.findUnique({
+                where: { id: id },
+            });
+
+            if (!bottle) {
+                throw new NotFoundException(`Bottle with ID ${id} does not exist`);
+            }
+
+            const existings = await tenantDb.inventory.findMany({
+                where: { id_bottle: id },
+                include: { bottle: true },
+            });
+
+            return {
+                data: existings
+            };
+
+        } catch (error) {
+            // Handle unique constraint violations and other errors
+            return this.exceptionService.handleException(error, 'getExistingBottleById', 'inventory');
         }
     }
 }

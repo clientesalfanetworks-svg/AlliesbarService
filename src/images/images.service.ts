@@ -14,24 +14,29 @@ export interface ImageUploadResult {
 @Injectable()
 export class ImagesService {
   private readonly logger = new Logger(ImagesService.name);
-  private readonly uploadPath = join(IMAGES_PATH, 'bottles');
   private readonly maxFileSize = 5 * 1024 * 1024; // 5MB
   private readonly allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
   constructor() {
-    this.ensureUploadDirectory();
+    this.ensureUploadDirectory('bottles'); // Asegurar directorio para botellas
+    this.ensureUploadDirectory('broken'); // Asegurar directorio para botellas rotas
   }
 
-  private async ensureUploadDirectory() {
-    if (!existsSync(this.uploadPath)) {
-      await mkdir(this.uploadPath, { recursive: true });
+  /**
+   * Asegura que el directorio de uploads existe
+   */
+  private async ensureUploadDirectory(type: 'bottles' | 'broken') {
+    const uploadPath = join(IMAGES_PATH, type);
+    if (!existsSync(uploadPath)) {
+      await mkdir(uploadPath, { recursive: true });
+      this.logger.log(`Directorio creado: ${uploadPath}`);
     }
   }
 
   /**
    * Maneja subida de imagen desde form-data (Multer)
    */
-  async handleUpload(file: Express.Multer.File, id: number): Promise<ImageUploadResult> {
+  async handleUpload(file: Express.Multer.File, id: number, type: 'bottles' | 'broken', idClient?: number): Promise<ImageUploadResult> {
     try {
       // Validar tipo MIME
       if (!this.allowedMimeTypes.includes(file.mimetype)) {
@@ -45,17 +50,17 @@ export class ImagesService {
 
       // Generar nombre único
       const extension = file.mimetype.split('/')[1] === 'jpeg' ? 'jpg' : file.mimetype.split('/')[1];
-      const filename = `${id}.${extension}`;
-      const filepath = join(this.uploadPath, filename);
+      const filename = `${id}${idClient ?? ""}.${extension}`;
+      const filepath = join(IMAGES_PATH, type, filename);
 
       // Guardar archivo
       await writeFile(filepath, file.buffer);
 
-      this.logger.log(`Imagen guardada: ${filename}`);
+      this.logger.log(`Imagen guardada: ${filename} en ${type}`);
 
       return {
         filename,
-        url: `/images/bottle/${filename}`,
+        url: `/images/${type}/${filename}`,
         size: file.size,
         mimetype: file.mimetype,
       };
@@ -69,10 +74,10 @@ export class ImagesService {
   /**
    * Obtiene una imagen del sistema de archivos
    */
-  async getImage(filename: string): Promise<{ buffer: Buffer; mimetype: string }> {
+  async getImage(filename: string, type: 'bottles' | 'broken'): Promise<{ buffer: Buffer; mimetype: string }> {
     try {
-      const filepath = join(this.uploadPath, filename);
-      
+      const filepath = join(IMAGES_PATH, type, filename);
+
       // Verificar que el archivo existe
       await access(filepath);
 
@@ -108,21 +113,13 @@ export class ImagesService {
   /**
    * Elimina una imagen del sistema de archivos
    */
-  async deleteImage(filename: string): Promise<void> {
+  async deleteImage(filename: string, type: 'bottles' | 'broken'): Promise<void> {
     try {
-      const filepath = join(this.uploadPath, filename);
+      const filepath = join(IMAGES_PATH, type, filename);
       await unlink(filepath);
-      this.logger.log(`Imagen eliminada: ${filename}`);
+      this.logger.log(`Imagen eliminada: ${filename} de ${type}`);
     } catch (error) {
       this.logger.warn(`No se pudo eliminar imagen ${filename}: ${error.message}`);
     }
-  }
-
-  /**
-   * Extrae el nombre del archivo de una URL
-   */
-  extractFilenameFromUrl(url: string): string | null {
-    const matches = url.match(/\/image\/(.+)$/);
-    return matches ? matches[1] : null;
   }
 }

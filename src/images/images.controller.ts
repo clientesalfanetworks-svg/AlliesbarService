@@ -11,7 +11,7 @@ export class ImagesController {
       @Get('bottle/:filename')
       async getImage(@Param('filename') filename: string, @Res() res: Response, @Req() req) {
         try {
-          const { buffer, mimetype } = await this.imagesService.getImage(filename);
+          const { buffer, mimetype } = await this.imagesService.getImage(filename, "bottles");
     
           res.set({
             'Content-Type': mimetype,

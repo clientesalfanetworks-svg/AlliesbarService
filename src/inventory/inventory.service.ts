@@ -83,14 +83,6 @@ export class InventoryService {
                     },
                 });
 
-                await tenantDb.inventoryLabel.create({
-                    data: {
-                        id_inventory: inventory.id,
-                        QR: `${inventory.id}`, // Use the inventory ID as the QRCode
-                    }
-                })
-
-
                 // Update the inventory with the final QRCode and barcode
                 await tenantDb.inventory.update({
                     where: { id: inventory.id },

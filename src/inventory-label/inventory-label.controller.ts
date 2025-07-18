@@ -15,7 +15,7 @@ export class InventoryLabelController {
             const clientId = req.user.clientId;
             console.log("Client ID:", clientId);
             const response = await this.inventoryLabelService.findAll(clientId);
-            if (response["status "] === 404) {
+            if (response.status === 404) {
                   throw new NotFoundException(response["message"]);
             }
             return response;
@@ -26,7 +26,7 @@ export class InventoryLabelController {
             console.log("Fetching inventory label with ID:", req.user.clientId);
             const clientId = req.user.clientId;
             const response = await this.inventoryLabelService.findOne(id, clientId);
-            if (response["status "] === 404) {
+            if (response.status === 404) {
                   throw new NotFoundException(response["message"]);
             }
             return response;

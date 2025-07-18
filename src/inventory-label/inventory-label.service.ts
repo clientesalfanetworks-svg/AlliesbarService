@@ -43,16 +43,16 @@ export class InventoryLabelService {
           inventory: {
             include: {
               bottle: {
-                select:{
+                select: {
                   category: true,
                   brand: true,
                 }
               }, // Include related bottle information
-            station:{
-              select:{
-                type: true,
+              station: {
+                select: {
+                  type: true,
+                }
               }
-            }
             },
           }, // Include related inventory information
         },
@@ -79,10 +79,24 @@ export class InventoryLabelService {
   async findOne(id: number, clientId: number): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
-      const response = await tenantDb.inventoryLabel.findUnique({
-        where: { id },
+      const response = await tenantDb.inventoryLabel.findFirst({
+        where: { id_inventory: id },
         include: {
-          inventory: true, // Include related inventory information
+          inventory: {
+            include: {
+              bottle: {
+                select: {
+                  category: true,
+                  brand: true,
+                }
+              }, // Include related bottle information
+              station: {
+                select: {
+                  type: true,
+                }
+              }
+            },
+          }, // Include related inventory information
         },
       });
       if (!response) {

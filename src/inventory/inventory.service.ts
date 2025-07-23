@@ -486,6 +486,14 @@ export class InventoryService {
                 include: { bottle: true },
             });
 
+            const existingsWithQR = await Promise.all(existings.map(async (inventory) => {
+                const qrCodeUrl = await this.qrCodeService.generateQRAsDataURL(`allies-bar://inventory/${inventory.id}`);
+                return {
+                    ...inventory,
+                    QRCode: qrCodeUrl,
+                };
+            }));
+
             return {
                 data: existings
             };

@@ -43,6 +43,14 @@ export class InventoryService {
                 where: { id: id_bottle },
             });
 
+            const stationExists = await tenantDb.typeStation.findUnique({
+                where: { id: id_station },
+            });
+
+            if (!stationExists) {
+                throw new NotFoundException(`Station with ID ${id_station} does not exist`);
+            }
+
             if (!bottleExists) {
                 throw new NotFoundException(`Bottle with ID ${id_bottle} does not exist`);
             }
@@ -76,14 +84,6 @@ export class InventoryService {
                         discharge_time: new Date().toISOString().split('T')[1].slice(0, 5), // format HH:mm
                     },
                 });
-
-                await tenantDb.inventoryLabel.create({
-                    data: {
-                        id_inventory: inventory.id,
-                        QR: `${inventory.id}`, // Use the inventory ID as the QRCode
-                    }
-                })
-
 
                 // Update the inventory with the final QRCode and barcode
                 await tenantDb.inventory.update({
@@ -125,9 +125,9 @@ export class InventoryService {
                 // Emit the event to update the counter, without waiting for the response
                 this.counterService.updateCounter(countData);
 
-                const qrCode = await this.qrCodeService.generateInventoryQR(inventory.id, data.id_bottle);
+                // const qrCode = await this.qrCodeService.generateInventoryQR(inventory.id, data.id_bottle);
 
-                inventory.QRCode = qrCode;
+                // inventory.QRCode = qrCode;
 
                 inventories.push(inventory);
             }
@@ -138,7 +138,7 @@ export class InventoryService {
 
 
         } catch (error) {
-            // Handle unique constraint violations and other errors
+           console.error(`Error al crear inventario de botella: ${error}`);
             this.exceptionService.handleException(error, 'create', 'inventory');
         }
     }

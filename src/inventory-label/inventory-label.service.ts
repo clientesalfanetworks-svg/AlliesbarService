@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
 import { CreateInventoryLabelDto } from './dto/create-inventory-label.dto';
 import { QrcodeService } from 'src/common/service/qrcode.service';
+import { FilterInventoryLabelDto } from './dto/filter-inventory-label.dto';
 
 @Injectable()
 export class InventoryLabelService {
@@ -113,6 +114,52 @@ export class InventoryLabelService {
       console.error('Error fetching inventory label:', error);
       throw new Error('Failed to fetch inventory label');
     }
+  }
+
+  async findByFilters(filters: FilterInventoryLabelDto, clientId: number): Promise<any[]> {
+    const { date, stationId, bottleBrand, bottleCategory } = filters;
+    const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+    // Construir el filtro para Prisma
+    const where: any = {};
+
+    if (date) {
+      where.inventory = { discharge_date: new Date(date) };
+    }
+    if (stationId) {
+      where.inventory = { ...(where.inventory || {}), id_station: stationId };
+    }
+    if (bottleBrand) {
+      where.inventory = {
+        ...(where.inventory || {}),
+        bottle: { brand: bottleBrand }
+      };
+    }
+    if (bottleCategory) {
+      where.inventory = {
+        ...(where.inventory || {}),
+        bottle: { ...(where.inventory?.bottle || {}), category: bottleCategory }
+      };
+    }
+
+    const labels = await tenantDb.inventoryLabel.findMany({
+      where,
+      include: {
+        inventory: {
+          include: {
+            bottle: { select: { category: true, brand: true } },
+            station: { select: { type: true } }
+          }
+        }
+      }
+    });
+
+    // Generar QR dinámico si lo necesitas
+    return await Promise.all(labels.map(async (label) => ({
+      id: label.id,
+      QR: await this.qrcodeService.generateQRAsDataURL(`allies-bar://bottles/${label.QR}`),
+      inventory: label.inventory,
+    })));
   }
 
 }

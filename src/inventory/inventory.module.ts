@@ -6,10 +6,11 @@ import { InventoryActionService } from 'src/inventory-action/inventory-action.se
 import { LowsService } from 'src/lows/lows.service';
 import { InventoryLabelService } from 'src/inventory-label/inventory-label.service';
 import { CounterService } from 'src/counter/counter.service';
+import { ImagesService } from 'src/images/images.service';
 
 @Module({
   imports: [CommonModule],
   controllers: [InventoryController],
-  providers: [InventoryService, InventoryActionService, LowsService, InventoryLabelService, CounterService]
+  providers: [InventoryService, InventoryActionService, LowsService, InventoryLabelService, CounterService, ImagesService],
 })
 export class InventoryModule {}

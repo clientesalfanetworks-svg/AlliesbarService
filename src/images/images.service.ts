@@ -14,8 +14,8 @@ export interface ImageUploadResult {
 @Injectable()
 export class ImagesService {
   private readonly logger = new Logger(ImagesService.name);
-  private readonly maxFileSize = 5 * 1024 * 1024; // 5MB
-  private readonly allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  private readonly maxFileSize = 10 * 1024 * 1024; // 10MB
+  private readonly allowedMimeRegex = /^image\/(jpeg|jpg|png|webp|pjpeg)$/i;
 
   constructor() {
     this.ensureUploadDirectory('bottles'); // Asegurar directorio para botellas
@@ -39,7 +39,7 @@ export class ImagesService {
   async handleUpload(file: Express.Multer.File, id: number, type: 'bottles' | 'broken', idClient?: number): Promise<ImageUploadResult> {
     try {
       // Validar tipo MIME
-      if (!this.allowedMimeTypes.includes(file.mimetype)) {
+      if (!this.allowedMimeRegex.test(file.mimetype)) {
         throw new BadRequestException('Tipo de archivo no permitido');
       }
 

@@ -7,10 +7,8 @@ import { QrcodeService } from 'src/common/service/qrcode.service';
 export class InventoryLabelService {
   constructor(
     private readonly tenantPrisma: TenantPrismaService,
-    private readonly qrcodeService: QrcodeService
-
-  ) { }
-
+    private readonly qrcodeService: QrcodeService,
+  ) {}
 
   /**
    * Handles the creation of inventory labels.
@@ -46,13 +44,13 @@ export class InventoryLabelService {
                 select: {
                   category: true,
                   brand: true,
-                }
+                },
               }, // Include related bottle information
               station: {
                 select: {
                   type: true,
-                }
-              }
+                },
+              },
             },
           }, // Include related inventory information
         },
@@ -61,14 +59,18 @@ export class InventoryLabelService {
         return { message: 'No inventory labels found', status: 404 };
       }
 
-      const inventoryWithQR = await Promise.all(response.map(async (inventory) => {
-        const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(`allies-bar://inventory/${inventory.id}`);
-        return {
-          id: inventory.id,
-          QR: qrCodeUrl,
-          inventory: inventory.inventory,
-        };
-      }));
+      const inventoryWithQR = await Promise.all(
+        response.map(async (inventory) => {
+          const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(
+            `allies-bar://inventory/${inventory.id}`,
+          );
+          return {
+            id: inventory.id,
+            QR: qrCodeUrl,
+            inventory: inventory.inventory,
+          };
+        }),
+      );
       return inventoryWithQR;
     } catch (error) {
       console.error('Error fetching inventory labels:', error);
@@ -88,22 +90,27 @@ export class InventoryLabelService {
                 select: {
                   category: true,
                   brand: true,
-                }
+                },
               }, // Include related bottle information
               station: {
                 select: {
                   type: true,
-                }
-              }
+                },
+              },
             },
           }, // Include related inventory information
         },
       });
       if (!response) {
-        return { message: `Inventory label with ID ${id} not found`, status: 404 };
+        return {
+          message: `Inventory label with ID ${id} not found`,
+          status: 404,
+        };
       }
 
-      const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(`allies-bar://bottles/${response.QR}`);
+      const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(
+        `allies-bar://bottles/${response.QR}`,
+      );
       return {
         id: response.id,
         QR: qrCodeUrl,
@@ -114,5 +121,4 @@ export class InventoryLabelService {
       throw new Error('Failed to fetch inventory label');
     }
   }
-
 }

@@ -94,7 +94,7 @@ export class InventoryController {
         @UploadedFile(
             new ParseFilePipe({
                 validators: [
-                    new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }), // 5 MB
+                    new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB
                     new FileTypeValidator({ fileType: 'image/png|image/jpeg|image/jpg' }),
                 ],
             }),
@@ -126,9 +126,28 @@ export class InventoryController {
     async checkoutInventory(@Req() req,
         @Param('id', new ParseIntPipe()) id: number
     ) {
+        console.log("Checkout Inventory ID++++++++++++:", id);
         const clientId = req.user.clientId;
         const userId = req.user.userId;
         return this.inventoryService.processCheckoutBottle(id, clientId, userId);
+    }
+
+    @Get("by-tottle/:id")
+    async getExistingBottleById(
+        @Param('id', new ParseIntPipe()) id: number,
+        @Req() req
+    ) {
+        const clientId = req.user.clientId;
+        return this.inventoryService.getExistingBottleById(id, clientId);
+    }
+
+    @Get("/:id")
+    async getInventoryById(
+        @Param('id', new ParseIntPipe()) id: number,
+        @Req() req
+    ) {
+        const clientId = req.user.clientId;
+        return this.inventoryService.getInventoryById(id, clientId);
     }
 
 }

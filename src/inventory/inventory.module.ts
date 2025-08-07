@@ -8,6 +8,7 @@ import { InventoryLabelService } from 'src/inventory-label/inventory-label.servi
 import { CounterService } from 'src/counter/counter.service';
 import { FinderInventoryService } from './service/finder.service';
 import { PaginationModule } from 'src/common/service/pagination/pagination.module';
+import { ImagesService } from 'src/images/images.service';
 
 @Module({
   imports: [CommonModule, PaginationModule],

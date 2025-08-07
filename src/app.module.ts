@@ -25,7 +25,29 @@ import { ClientLabelBottleModule } from './client-label-bottle/client-label-bott
 import { ImagesModule } from './images/images.module';
 
 @Module({
-  imports: [PrismaModule, DatabaseModule, ClientModule, AuthModule, UsersModule, SuperUserModule, BottleModule, ClientBottleModule, NotificationModule, CommonModule, BottleLabelModule, StationModule, InventoryModule, InventoryActionModule, LowsModule, CounterModule, InventoryLabelModule, WebAuthnCredentialModule, NotificationClientModule, ClientLabelBottleModule, ImagesModule,],
+  imports: [
+    PrismaModule,
+    DatabaseModule,
+    ClientModule,
+    AuthModule,
+    UsersModule,
+    SuperUserModule,
+    BottleModule,
+    ClientBottleModule,
+    NotificationModule,
+    CommonModule,
+    BottleLabelModule,
+    StationModule,
+    InventoryModule,
+    InventoryActionModule,
+    LowsModule,
+    CounterModule,
+    InventoryLabelModule,
+    WebAuthnCredentialModule,
+    NotificationClientModule,
+    ClientLabelBottleModule,
+    ImagesModule,
+  ],
   providers: [QrcodeService, {
     provide: APP_FILTER,
     useClass: CriticalExceptionFilter,

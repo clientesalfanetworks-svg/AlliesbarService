@@ -2,7 +2,6 @@ import { Controller, Get, NotFoundException, Param, ParseIntPipe, Query, Req, Us
 import { InventoryLabelService } from './inventory-label.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { FilterInventoryLabelDto } from './dto/filter-inventory-label.dto';
 
 @Controller('inventory-label')
 @UseGuards(JwtAuthGuard)
@@ -31,11 +30,5 @@ export class InventoryLabelController {
                   throw new NotFoundException(response["message"]);
             }
             return response;
-      }
-
-      @Get('filter')
-      async getLabelsByFilters(@Query() filters: FilterInventoryLabelDto, @Req() req: any) {
-            const clientId = req.user.clientId;
-            return await this.inventoryLabelService.findByFilters(filters, clientId);
       }
 }

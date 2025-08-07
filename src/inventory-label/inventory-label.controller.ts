@@ -1,4 +1,4 @@
-import { Controller, Get, NotFoundException, Param, ParseIntPipe, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseIntPipe, Query, Req, UseGuards } from '@nestjs/common';
 import { InventoryLabelService } from './inventory-label.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { ApiBearerAuth } from '@nestjs/swagger';

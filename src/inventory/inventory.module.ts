@@ -19,7 +19,8 @@ import { ImagesService } from 'src/images/images.service';
     LowsService,
     InventoryLabelService,
     CounterService,
-    FinderInventoryService
+    FinderInventoryService,
+    ImagesService,
   ]
 })
 export class InventoryModule { }

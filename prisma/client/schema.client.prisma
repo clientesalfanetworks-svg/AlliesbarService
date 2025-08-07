@@ -52,7 +52,7 @@ model WebAuthnCredential {
   counter           Int       @default(0)
   authenticatorType String
   deviceName        String?
-  deviceInfo        Json?     @default("{}")  // Nuevo campo para info de dispositivo
+  deviceInfo        Json?     @default("{}") // Nuevo campo para info de dispositivo
   isDiscoverable    Boolean   @default(false) // Nuevo campo para resident key
   lastUsedAt        DateTime?
   createdAt         DateTime  @default(now())
@@ -124,6 +124,8 @@ model Inventory {
   cost            Float
   current_cost    Float
   id_station      Int
+  createdAt       DateTime?          @default(now())
+  updatedAt       DateTime?          @updatedAt
   station         TypeStation       @relation(fields: [id_station], references: [id])
   inventoryLabel  InventoryLabel[]
   BottlesStations BottlesStations[]

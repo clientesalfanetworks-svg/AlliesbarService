@@ -568,6 +568,8 @@ export class InventoryService {
           return {
             ...inventory,
             QRCode: qrCodeUrl,
+            current_cost: inventory.current_cost.toFixed(2),
+            sale_price: inventory.sale_price.toFixed(2),
           };
         }),
       );

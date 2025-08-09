@@ -65,7 +65,7 @@ model TypeUser {
 }
 
 model BottleClient {
-  id              Int                  @id @default(autoincrement())
+  id              Int                   @id @default(autoincrement())
   name            String
   type            TypeBottleClient
   category        CategoryBottleClient
@@ -75,19 +75,20 @@ model BottleClient {
   height          Int
   countryOfOrigin String
   manufacture     String
-  barcode         String               @unique
-  QRCode          String               @unique
-  productionDate  DateTime             @db.Date
+  barcode         String                @unique
+  QRCode          String                @unique
+  productionDate  DateTime              @db.Date
   photo           String
   cost            Int
   container       String
   retailPrice     Int
   id_user         Int
-  global_id       Int                  @unique
-  user            User                 @relation(fields: [id_user], references: [id])
+  global_id       Int                   @unique
+  user            User                  @relation(fields: [id_user], references: [id])
   Inventory       Inventory[]
   BottleLabel     BottleLabel[]
   Count           Count[]
+  configStation   BottleConfigStation[]
 }
 
 model BottleLabel {
@@ -124,8 +125,8 @@ model Inventory {
   cost            Float
   current_cost    Float
   id_station      Int
-  createdAt       DateTime?          @default(now())
-  updatedAt       DateTime?          @updatedAt
+  createdAt       DateTime?         @default(now())
+  updatedAt       DateTime?         @updatedAt
   station         TypeStation       @relation(fields: [id_station], references: [id])
   inventoryLabel  InventoryLabel[]
   BottlesStations BottlesStations[]
@@ -159,16 +160,31 @@ model InventoryLabel {
 }
 
 model TypeStation {
-  id              Int               @id @default(autoincrement())
+  id              Int                   @id @default(autoincrement())
   type            String
   id_user         Int
-  user            User              @relation(fields: [id_user], references: [id])
+  user            User                  @relation(fields: [id_user], references: [id])
   shedule         String
   days_attention  String
   inventories     Inventory[]
   BottlesStations BottlesStations[]
   Sale            Sale[]
   actions         InventoryAction[]
+  configBottles   BottleConfigStation[]
+}
+
+model BottleConfigStation {
+  id               Int          @id @default(autoincrement())
+  min_stock        Int          @default(5)
+  id_bottle_client Int
+  bottleClient     BottleClient @relation(fields: [id_bottle_client], references: [id])
+  id_type_station  Int
+  typeStation      TypeStation  @relation(fields: [id_type_station], references: [id])
+  enabled          Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([id_type_station, id_bottle_client]) // Solo una configuracion unica de botella por estacion
 }
 
 model Event {

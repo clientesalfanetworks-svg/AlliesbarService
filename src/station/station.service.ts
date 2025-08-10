@@ -1,8 +1,13 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
 import { CreateStationDto } from './dto/station.dto';
 import { ExceptionService } from 'src/common/service/exception.service';
 import { UpdateStationDTO } from './dto/update-station.dto';
+import { UpdateSettingsBottleDto } from './dto/update-setting.dto';
 
 @Injectable()
 export class StationService {
@@ -14,7 +19,29 @@ export class StationService {
   async findAllStations(clientId: number) {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
-      const stations = await tenantDb.typeStation.findMany();
+      const stations = await tenantDb.typeStation.findMany({
+        include: {
+          _count: {
+            select: {
+              inventories: {
+                where: {
+                  OR: [
+                    {
+                      status: 'CHECK_OUT',
+                    },
+                    {
+                      status: 'CHECK_IN',
+                    },
+                    {
+                      status: 'NEW',
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      });
       return stations;
     } catch (error) {
       console.error(`Error al obtener estaciones: ${error.message}`);
@@ -34,7 +61,96 @@ export class StationService {
       return station;
     } catch (error) {
       console.error(`Error al obtener estación: ${error.message}`);
-      throw new Error(`Error al obtener estación: ${error.message}`);
+      throw new Error(`Error to get station: ${error.message}`);
+    }
+  }
+
+  async findSettingsBottle(id: number, clientId: number) {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      const stationDb = await tenantDb.typeStation.findFirst({
+        where: {
+          id,
+        },
+      });
+
+      if (!stationDb) {
+        throw new NotFoundException(`Station with ID: ${id} not found`);
+      }
+
+      const settings = await tenantDb.bottleConfigStation.findMany({
+        where: {
+          id_type_station: id,
+        },
+        include: {
+          bottleClient: {
+            select: {
+              name: true,
+              photo: true,
+            },
+          },
+        },
+      });
+      return settings;
+    } catch (error) {
+      console.error(
+        `Error al obtener las configuraciones de las botellas en la estacion: ${error.message}`,
+      );
+      throw new Error(
+        `Error to get settings bottles from Statio: ${error.message}`,
+      );
+    }
+  }
+
+  async updateSettingsStation(
+    id: number,
+    clientId: number,
+    data: UpdateSettingsBottleDto,
+  ) {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      const stationDb = await tenantDb.typeStation.findFirst({
+        where: {
+          id,
+        },
+      });
+
+      if (!stationDb) {
+        throw new NotFoundException(`Station with ID: ${id} not found`);
+      }
+
+      for (const settingDto of data.data) {
+        const settingDb = await tenantDb.bottleConfigStation.findFirst({
+          where: {
+            id: settingDto.id,
+          },
+        });
+
+        if (!settingDb) {
+          throw new NotFoundException(
+            `Not found setting with id: ${settingDto.id}`,
+          );
+        }
+
+        await tenantDb.bottleConfigStation.update({
+          where: {
+            id: settingDto.id,
+          },
+          data: {
+            min_stock: settingDto.min_stock,
+          },
+        });
+      }
+      return 'Update sucess';
+    } catch (error) {
+      console.error(
+        `Error al obtener las configuraciones de las botellas en la estacion: ${error.message}`,
+      );
+      throw new Error(
+        `Error to get settings bottles from Statio: ${error.message}`,
+      );
     }
   }
 

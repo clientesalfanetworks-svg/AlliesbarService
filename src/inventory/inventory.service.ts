@@ -22,9 +22,9 @@ import { CounterOperation } from 'src/counter/enum/operation';
 import { QrcodeService } from 'src/common/service/qrcode.service';
 import { ImagesService } from 'src/images/images.service';
 import { NotificationClientService } from 'src/notification-client/notification-client.service';
-import { CreateNotificationDto } from 'src/notification/dto/create-notification.dto';
 import { StatusNotification } from '@prisma/client';
 import { CreateNotificationClientDto } from 'src/notification-client/dto/create-notification-client.dto';
+import { throwError } from 'rxjs';
 
 @Injectable()
 export class InventoryService {
@@ -638,6 +638,48 @@ export class InventoryService {
       return this.exceptionService.handleException(
         error,
         'getExistingBottleById',
+        'inventory',
+      );
+    }
+  }
+
+  async getActionsByInventoryId(id: number, clientId: number) {
+    try {
+      const tentantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+      if (!tentantDb) {
+        throw new NotFoundException('Client not found');
+      }
+
+      const inventoryDb = await tentantDb.inventory.findFirst({
+        where: {
+          id,
+        },
+      });
+
+      if (!inventoryDb) {
+        throw new NotFoundException('Inventory not found');
+      }
+
+      const actions = await tentantDb.inventoryAction.findMany({
+        where: {
+          id_inventory: id,
+        },
+        include: {
+          user: {
+            select: {
+              name: true,
+              lastName: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      return actions;
+    } catch (error) {
+      return this.exceptionService.handleException(
+        error,
+        'getActionByInventoryId',
         'inventory',
       );
     }

@@ -1,153 +1,184 @@
-import { Body, Controller, FileTypeValidator, Get, MaxFileSizeValidator, Param, ParseFilePipe, ParseIntPipe, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors, ValidationPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  FileTypeValidator,
+  Get,
+  MaxFileSizeValidator,
+  Param,
+  ParseFilePipe,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+  ValidationPipe,
+} from '@nestjs/common';
 import CreateInventoryDto from './dto/createInventory.dto';
 import { InventoryService } from './inventory.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ReadInventoryDto } from './dto/readInventory.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { FilterInventoryDto, PaginatedInventoryQueryDto } from './dto/filter-inventory.dto';
+import {
+  FilterInventoryDto,
+  PaginatedInventoryQueryDto,
+} from './dto/filter-inventory.dto';
 import { FinderInventoryService } from './service/finder.service';
-
 
 @Controller('inventory')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class InventoryController {
+  constructor(
+    private readonly finderService: FinderInventoryService,
+    private readonly inventoryService: InventoryService,
+  ) {}
 
+  @Post('create')
+  async createInventory(@Body() data: CreateInventoryDto, @Req() req) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    return this.inventoryService.createInventoryBottle(data, clientId, userId);
+  }
 
-    constructor(
-        private readonly finderService: FinderInventoryService,
-        private readonly inventoryService: InventoryService
-    ) { }
+  @Get('paginated')
+  @ApiOperation({
+    summary: 'Obtener inventario con paginación y filtros opcionales',
+  })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
+  async findPaginated(
+    @Req() req: any,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    queryParams: PaginatedInventoryQueryDto,
+    activatePaginated: boolean,
+  ) {
+    try {
+      const clientId = req.user.clientId;
+      // Construir el objeto de filtros
+      const filters: FilterInventoryDto = {
+        id_bottle: queryParams.id_bottle,
+        id_station: queryParams.id_station,
+        status: queryParams.status,
+        discharge_date: queryParams.discharge_date,
+        search: queryParams.search?.trim(),
+      };
 
+      // Filtrar propiedades undefined
+      Object.keys(filters).forEach(
+        (key) => filters[key] === undefined && delete filters[key],
+      );
 
-
-    @Post('create')
-    async createInventory(@Body() data: CreateInventoryDto, @Req() req) {
-        const clientId = req.user.clientId;
-        const userId = req.user.userId;
-        return this.inventoryService.createInventoryBottle(data, clientId, userId);
+      // Obtener los datos paginados
+      return await this.finderService.findAllPaginated(
+        clientId,
+        queryParams.page || 1,
+        queryParams.limit || 10,
+        filters,
+        activatePaginated,
+      );
+    } catch (error) {
+      console.error('Error in paginated inventory request:', error);
+      throw new Error(
+        `Error processing paginated inventory request: ${error.message}`,
+      );
     }
+  }
 
-    @Get('paginated')
-    @ApiOperation({
-        summary: 'Obtener inventario con paginación y filtros opcionales'
-    })
-    @ApiQuery({
-        name: 'activatePaginated',
-        required: false,
-        type: Boolean,
-        description: 'Si es false, devuelve todos los registros sin paginación. Por defecto: true'
-    })
-    async findPaginated(
-        @Req() req: any,
-        @Query(new ValidationPipe({ transform: true, whitelist: true }))
-        queryParams: PaginatedInventoryQueryDto,
-        activatePaginated: boolean,
-    ) {
-        try {
-            const clientId = req.user.clientId;
-            // Construir el objeto de filtros
-            const filters: FilterInventoryDto = {
-                id_bottle: queryParams.id_bottle,
-                id_station: queryParams.id_station,
-                status: queryParams.status,
-                discharge_date: queryParams.discharge_date,
-                search: queryParams.search?.trim()
-            };
+  @Patch('read/:id')
+  async readInventory(
+    @Body() data: ReadInventoryDto,
+    @Req() req,
+    @Param('id', new ParseIntPipe()) id: number,
+  ) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    return this.inventoryService.processReadBottle(id, data, clientId, userId);
+  }
 
-            // Filtrar propiedades undefined
-            Object.keys(filters).forEach(key =>
-                filters[key] === undefined && delete filters[key]
-            );
+  // COURTESY
 
-            // Obtener los datos paginados
-            return await this.finderService.findAllPaginated(
-                clientId,
-                queryParams.page || 1,
-                queryParams.limit || 10,
-                filters,
-                activatePaginated,
-            );
-        } catch (error) {
-            console.error('Error in paginated inventory request:', error);
-            throw new Error(`Error processing paginated inventory request: ${error.message}`);
-        }
-    }
+  @Patch('broken/:id')
+  @UseInterceptors(FileInterceptor('photo'))
+  async brokenInventory(
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB
+          new FileTypeValidator({ fileType: 'image/png|image/jpeg|image/jpg' }),
+        ],
+      }),
+    )
+    photo: Express.Multer.File,
+    @Req() req,
+    @Param('id', new ParseIntPipe()) id: number,
+  ) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    const data = {
+      photo: photo,
+    };
 
+    return this.inventoryService.processBrokenBottle(
+      id,
+      data,
+      clientId,
+      userId,
+    );
+  }
 
-    @Patch('read/:id')
-    async readInventory(@Body() data: ReadInventoryDto, @Req() req,
-        @Param('id', new ParseIntPipe()) id: number
-    ) {
-        const clientId = req.user.clientId;
-        const userId = req.user.userId;
-        return this.inventoryService.processReadBottle(id, data, clientId, userId);
-    }
+  @Patch('courtesy/:id')
+  async courtesyInventory(
+    @Req() req,
+    @Param('id', new ParseIntPipe()) id: number,
+  ) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    return this.inventoryService.processCourtesyBottle(id, clientId, userId);
+  }
 
-    // COURTESY
+  @Patch('checkout/:id')
+  async checkoutInventory(
+    @Req() req,
+    @Param('id', new ParseIntPipe()) id: number,
+  ) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    return this.inventoryService.processCheckoutBottle(id, clientId, userId);
+  }
 
-    @Patch('broken/:id')
-    @UseInterceptors(FileInterceptor('photo'))
-    async brokenInventory(
+  @Get('by-tottle/:id')
+  async getExistingBottleById(
+    @Param('id', new ParseIntPipe()) id: number,
+    @Req() req,
+  ) {
+    const clientId = req.user.clientId;
+    return this.inventoryService.getExistingBottleById(id, clientId);
+  }
 
-        @UploadedFile(
-            new ParseFilePipe({
-                validators: [
-                    new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB
-                    new FileTypeValidator({ fileType: 'image/png|image/jpeg|image/jpg' }),
-                ],
-            }),
-        )
-        photo: Express.Multer.File,
-        @Req() req,
-        @Param('id', new ParseIntPipe()) id: number
-    ) {
-        const clientId = req.user.clientId;
-        const userId = req.user.userId;
-        const data = {
-            photo: photo
-        }
+  @Get('/:id')
+  async getInventoryById(
+    @Param('id', new ParseIntPipe()) id: number,
+    @Req() req,
+  ) {
+    const clientId = req.user.clientId;
+    return this.inventoryService.getInventoryById(id, clientId);
+  }
 
-
-        return this.inventoryService.processBrokenBottle(id, data, clientId, userId);
-    }
-
-    @Patch('courtesy/:id')
-    async courtesyInventory(@Req() req,
-        @Param('id', new ParseIntPipe()) id: number
-    ) {
-        const clientId = req.user.clientId;
-        const userId = req.user.userId;
-        return this.inventoryService.processCourtesyBottle(id, clientId, userId);
-    }
-
-    @Patch('checkout/:id')
-    async checkoutInventory(@Req() req,
-        @Param('id', new ParseIntPipe()) id: number
-    ) {
-        console.log("Checkout Inventory ID++++++++++++:", id);
-        const clientId = req.user.clientId;
-        const userId = req.user.userId;
-        return this.inventoryService.processCheckoutBottle(id, clientId, userId);
-    }
-
-    @Get("by-tottle/:id")
-    async getExistingBottleById(
-        @Param('id', new ParseIntPipe()) id: number,
-        @Req() req
-    ) {
-        const clientId = req.user.clientId;
-        return this.inventoryService.getExistingBottleById(id, clientId);
-    }
-
-    @Get("/:id")
-    async getInventoryById(
-        @Param('id', new ParseIntPipe()) id: number,
-        @Req() req
-    ) {
-        const clientId = req.user.clientId;
-        return this.inventoryService.getInventoryById(id, clientId);
-    }
-
+  @Get('actions/:id')
+  async getActionByInventory(
+    @Param('id', new ParseIntPipe()) id: number,
+    @Req() req,
+  ) {
+    const clientId = req.user.clientId;
+    return this.inventoryService.getActionsByInventoryId(id, clientId);
+  }
 }

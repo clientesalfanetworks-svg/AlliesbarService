@@ -21,6 +21,10 @@ import { UpdateCounterDto } from 'src/counter/dto/update-counter.dto';
 import { CounterOperation } from 'src/counter/enum/operation';
 import { QrcodeService } from 'src/common/service/qrcode.service';
 import { ImagesService } from 'src/images/images.service';
+import { NotificationClientService } from 'src/notification-client/notification-client.service';
+import { StatusNotification } from '@prisma/client';
+import { CreateNotificationClientDto } from 'src/notification-client/dto/create-notification-client.dto';
+import { throwError } from 'rxjs';
 
 @Injectable()
 export class InventoryService {
@@ -33,6 +37,7 @@ export class InventoryService {
     private readonly counterService: CounterService,
     private readonly qrCodeService: QrcodeService,
     private readonly imageService: ImagesService,
+    private readonly notificationService: NotificationClientService,
   ) {}
 
   /**
@@ -146,6 +151,22 @@ export class InventoryService {
         inventories.push(inventory);
       }
 
+      const settingDb = await tenantDb.bottleConfigStation.findFirst({
+        where: {
+          id_bottle_client: id_bottle,
+          id_type_station: id_station,
+        },
+      });
+
+      if (!settingDb) {
+        await tenantDb.bottleConfigStation.create({
+          data: {
+            id_bottle_client: id_bottle,
+            id_type_station: id_station,
+          },
+        });
+      }
+
       return {
         inventories: inventories,
       };
@@ -257,6 +278,13 @@ export class InventoryService {
         this.counterService.updateCounter(counterData);
       }
 
+      await this.checkAndNotifyLowStock(
+        inventoryExists.id_bottle,
+        inventoryExists.id_station,
+        clientId,
+        ActionType.CHECK_IN,
+      );
+
       return {
         inventory: updatedInventory,
       };
@@ -352,6 +380,13 @@ export class InventoryService {
 
       const { photo, ...dataToReturn } = updatedInventory;
 
+      await this.checkAndNotifyLowStock(
+        inventoryExists.id_bottle,
+        inventoryExists.id_station,
+        clientId,
+        ActionType.BROKEN,
+      );
+
       return {
         inventory: dataToReturn,
       };
@@ -427,6 +462,13 @@ export class InventoryService {
       // Emit the event to update the counter, without waiting for the response
       this.counterService.updateCounter(counterData);
 
+      await this.checkAndNotifyLowStock(
+        inventoryExists.id_bottle,
+        inventoryExists.id_station,
+        clientId,
+        ActionType.COURTESY,
+      );
+
       return {
         inventory: updatedInventory,
       };
@@ -492,6 +534,22 @@ export class InventoryService {
       };
 
       this.inventoryActionService.createInventoryAction(actionData);
+
+      const settingDb = await tenantDb.bottleConfigStation.findFirst({
+        where: {
+          id_bottle_client: inventoryExists.id_bottle,
+          id_type_station: inventoryExists.id_station,
+        },
+      });
+
+      if (!settingDb) {
+        await tenantDb.bottleConfigStation.create({
+          data: {
+            id_bottle_client: inventoryExists.id_bottle,
+            id_type_station: inventoryExists.id_station,
+          },
+        });
+      }
 
       return {
         inventory: updatedInventory,
@@ -581,6 +639,176 @@ export class InventoryService {
         error,
         'getExistingBottleById',
         'inventory',
+      );
+    }
+  }
+
+  async getActionsByInventoryId(id: number, clientId: number) {
+    try {
+      const tentantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+      if (!tentantDb) {
+        throw new NotFoundException('Client not found');
+      }
+
+      const inventoryDb = await tentantDb.inventory.findFirst({
+        where: {
+          id,
+        },
+      });
+
+      if (!inventoryDb) {
+        throw new NotFoundException('Inventory not found');
+      }
+
+      const actions = await tentantDb.inventoryAction.findMany({
+        where: {
+          id_inventory: id,
+        },
+        include: {
+          user: {
+            select: {
+              name: true,
+              lastName: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      return actions;
+    } catch (error) {
+      return this.exceptionService.handleException(
+        error,
+        'getActionByInventoryId',
+        'inventory',
+      );
+    }
+  }
+
+  /**
+   * Función privada para verificar stock bajo por estación y crear notificaciones
+   * @param bottleId ID de la botella
+   * @param stationId ID de la estación
+   * @param clientId ID del cliente
+   * @param userId ID del usuario que realizó la acción
+   * @param actionType Tipo de acción que causó la verificación
+   */
+  private async checkAndNotifyLowStock(
+    bottleId: number,
+    stationId: number,
+    clientId: number,
+    actionType: ActionType,
+  ): Promise<void> {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      // 1. Obtener información de la botella
+      const bottle = await tenantDb.bottleClient.findUnique({
+        where: { id: bottleId },
+        select: {
+          id: true,
+          name: true,
+          brand: true,
+          category: true,
+        },
+      });
+
+      if (!bottle) {
+        throw new NotFoundException(
+          `Bottle ${bottleId} not found for stock verification`,
+        );
+        return;
+      }
+
+      // 2. Obtener información de la estación
+      const station = await tenantDb.typeStation.findUnique({
+        where: { id: stationId },
+        select: { id: true, type: true },
+      });
+
+      if (!station) {
+        throw new NotFoundException(
+          `Station ${stationId} not found for stock verification`,
+        );
+        return;
+      }
+
+      // 3. Contar botellas disponibles de este tipo en esta estación específica
+      const currentStock = await tenantDb.inventory.count({
+        where: {
+          id_bottle: bottleId,
+          id_station: stationId,
+          status: {
+            in: [ActionType.NEW, ActionType.CHECK_IN, ActionType.CHECK_OUT],
+          },
+        },
+      });
+
+      // 4. Obtener la configuración de min_stock para esta botella en esta estación
+      const stationConfig = await tenantDb.bottleConfigStation.findFirst({
+        where: {
+          id_bottle_client: bottleId,
+          id_type_station: stationId,
+        },
+        select: { min_stock: true },
+      });
+
+      const minStock = stationConfig?.min_stock || 5;
+
+      // 5. Si el stock actual está por debajo del mínimo configurado
+      if (currentStock < minStock) {
+        const actionMessages = {
+          [ActionType.BROKEN]: 'broken',
+          [ActionType.COURTESY]: 'given as courtesy',
+          [ActionType.FINISHED]: 'finished',
+          [ActionType.CHECK_IN]: 'returned',
+        };
+
+        const actionDescription = actionMessages[actionType] || 'processed';
+
+        const message =
+          `🚨 LOW STOCK: ${bottle.name} (${bottle.brand}) at ${station.type}. ` +
+          `Current stock: ${currentStock}, Minimum required: ${minStock}. ` +
+          `Last bottle ${actionDescription}.`;
+
+        // 6. Verificar si ya existe una notificación similar reciente
+        const recentNotification = await tenantDb.notificationClient.findFirst({
+          where: {
+            message: {
+              contains: `${bottle.name} (${bottle.brand}) at ${station.type}`,
+            },
+            createdAt: {
+              gte: new Date(Date.now() - 24 * 60 * 60 * 1000), // Last 24 hours
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        // 7. Solo crear la notificación si no existe una reciente
+        if (!recentNotification) {
+          try {
+            const notificationData: CreateNotificationClientDto = {
+              message,
+              status: StatusNotification.UNREAD,
+              createdAt: new Date().toISOString(),
+            };
+
+            await this.notificationService.create(notificationData, clientId);
+
+            console.log(
+              `Low stock notification created: ${bottle.name} at ${station.type} ` +
+                `(${currentStock}/${minStock})`,
+            );
+          } catch (notificationError) {
+            console.error(
+              `Error creating low stock notification: ${notificationError.message}`,
+            );
+          }
+        }
+      }
+    } catch (error) {
+      console.error(
+        `Error checking low stock for bottle ${bottleId} at station ${stationId}: ${error.message}`,
       );
     }
   }

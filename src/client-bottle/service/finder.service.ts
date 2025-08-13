@@ -68,8 +68,22 @@ export class FinderClientBottleService {
             }
 
             // Mapear la respuesta al formato esperado por nuestra aplicación
+            const normalizedData = {
+                upc: data.upc ?? "N/A",
+                name: data.name ?? "N/A",
+                brand: data.brand ?? "N/A",
+                type: data.type ?? "N/A",
+                category: data.category ?? "N/A",
+                volume_ml: data.volume_ml ?? 0,
+                height_cm: data.height_cm ?? 0,
+                color: data.color ?? "N/A",
+                country_of_origin: data.country_of_origin ?? "N/A",
+                manufacture: data.manufacture ?? "N/A",
+                retail_price: data.retail_price ?? 0,
+            };
+
             return {
-                data: data
+                data: normalizedData
             };
 
         } catch (error) {

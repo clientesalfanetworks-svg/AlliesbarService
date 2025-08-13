@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
 import { PqrService } from './pqr.service';
 import { CreatePqrDto } from './dto/create-pqr.dto';
 import { UpdatePqrDto } from './dto/update-pqr.dto';
@@ -6,6 +6,7 @@ import { SuperAdminGuard } from 'src/auth/guard/super-admin.guard';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/role.guard';
+import { PaginatedPqrQueryDto } from './dto/filter-pqr.dto';
 
 @Controller('pqr')
 export class PqrController {
@@ -14,10 +15,11 @@ export class PqrController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @ApiBearerAuth()
-  create(@Body() createPqrDto: CreatePqrDto, @Req() req: any) {
+  async create(@Body() createPqrDto: CreatePqrDto, @Req() req: any) {
     createPqrDto.id_client = req.user.clientId;
     createPqrDto.id_user_client = req.user.userId;
-    return this.pqrService.create(createPqrDto);
+    const response = await this.pqrService.create(createPqrDto);
+    return response;
   }
 
   @Get()
@@ -26,6 +28,14 @@ export class PqrController {
   findAll() {
     return this.pqrService.findAll();
   }
+
+  @Get('paginate')
+  @UseGuards(SuperAdminGuard)
+  @ApiBearerAuth()
+  async paginate(@Query() query: PaginatedPqrQueryDto) {
+    return this.pqrService.paginate(query);
+  }
+
 
   @Get(':id')
   @UseGuards(SuperAdminGuard)

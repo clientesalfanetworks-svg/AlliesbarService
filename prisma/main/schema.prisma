@@ -111,7 +111,7 @@ model PQR {
   bottle_category     String
   bottle_volume_ml    Float
   bottle_height_cm    Int?
-  bottle_color        String
+  bottle_color        String?
   bottle_country      String
   bottle_manufacture  String
   bottle_retail_price Float

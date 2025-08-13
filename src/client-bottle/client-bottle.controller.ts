@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ClientBottleService } from './client-bottle.service';
 import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
 import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
@@ -7,6 +7,8 @@ import { RolesGuard } from 'src/auth/guard/role.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { BottleSyncService } from './sync/bottle-sync.service';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { FinderClientBottleService } from './service/finder.service';
+import { LookupUpcDto } from './dto/lookup-upc.dto';
 
 @Controller('client-bottle')
 @UseGuards(JwtAuthGuard)
@@ -14,7 +16,8 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 export class ClientBottleController {
   constructor(
     private readonly clientBottleService: ClientBottleService,
-    private readonly bottleSyncService: BottleSyncService
+    private readonly bottleSyncService: BottleSyncService,
+    private readonly finderService: FinderClientBottleService
   ) { }
 
   @Post()
@@ -24,6 +27,17 @@ export class ClientBottleController {
     const userId = req.user.userId;
     // Crear botella usando el clientId del token
     return await this.clientBottleService.create(createClientBottleDto, clientId, userId);
+  }
+
+  @Post('lookup-upc')
+  async lookupUpc(@Body() body: LookupUpcDto ) {
+    const response = await this.finderService.findBottleByUpc(body.upc);
+    if(response['statusCode'] === 400) {
+      throw new BadRequestException(response['body']);
+    } else if( response['statusCode'] === 404) {
+      throw new NotFoundException(response);
+    }
+    return response;
   }
 
   @Get()

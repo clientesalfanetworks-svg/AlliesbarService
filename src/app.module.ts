@@ -23,6 +23,7 @@ import { WebAuthnCredentialModule } from './web-authn-credential/web-authn-crede
 import { NotificationClientModule } from './notification-client/notification-client.module';
 import { ClientLabelBottleModule } from './client-label-bottle/client-label-bottle.module';
 import { ImagesModule } from './images/images.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { ImagesModule } from './images/images.module';
     NotificationClientModule,
     ClientLabelBottleModule,
     ImagesModule,
+    RolesModule,
   ],
   providers: [QrcodeService, {
     provide: APP_FILTER,

@@ -32,7 +32,7 @@ model User {
   id_type_user       Int
   typeUser           TypeUser             @relation(fields: [id_type_user], references: [id])
   bottles            BottleClient[]
-  permissions        Permission[]
+  userRoles          UserRole[]
   inventories        Inventory[]
   typeStations       TypeStation[]
   events             Event[]
@@ -41,6 +41,58 @@ model User {
   Configuration      Configuration[]
   actions            InventoryAction[]
   WebAuthnCredential WebAuthnCredential[]
+  Role               Role[]
+}
+
+model UserRole {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  roleId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+  assignedBy Int
+  isActive   Boolean  @default(true)
+
+  @@unique([userId, roleId])
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  description String?
+  isActive    Boolean          @default(true)
+  userRoles   UserRole[]
+  permissions RolePermission[]
+  scope       RoleScope        @default(STATION)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  User        User?            @relation(fields: [userId], references: [id])
+  userId      Int?
+}
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedAt    DateTime   @default(now())
+  grantedBy    Int
+
+  @@unique([roleId, permissionId])
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  description String?
+  resource    String? // ex: inventory, labels, bottle, sensor
+  action      String? // ex: create, update, read, courtesy, broken, checkout
+  isActive    Boolean          @default(true)
+  roles       RolePermission[] // Relación con tabla intermedia
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 }
 
 model WebAuthnCredential {
@@ -96,14 +148,6 @@ model BottleLabel {
   QR        String
   id_bottle Int          @unique
   bottle    BottleClient @relation(fields: [id_bottle], references: [id])
-}
-
-model Permission {
-  id          Int    @id @default(autoincrement())
-  type        String @unique
-  description String
-  id_user     Int
-  user        User   @relation(fields: [id_user], references: [id])
 }
 
 model Inventory {
@@ -353,6 +397,12 @@ enum Status {
 enum ColorClient {
   BLACK
   WHITE
+}
+
+enum RoleScope {
+  GLOBAL // Access to All stations
+  STATION // One station
+  REGIONAL // Multiple Station
 }
 
 enum TypeBottleClient {

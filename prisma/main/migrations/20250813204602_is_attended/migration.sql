@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `PQR` ADD COLUMN `isAttended` BOOLEAN NOT NULL DEFAULT false;

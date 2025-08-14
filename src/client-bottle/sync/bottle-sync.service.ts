@@ -84,8 +84,8 @@ export class BottleSyncService {
             const newBottle = await tenantDb.bottleClient.create({
               data: {
                 name: globalBottle.name,
-                type: globalBottle.type,
-                category: globalBottle.category,
+                type: globalBottle.type as any, // Convert TypeBottle to TypeBottleClient
+                category: globalBottle.category as any,
                 brand: globalBottle.brand,
                 color: globalBottle.color,
                 milliliters: globalBottle.milliliters,
@@ -135,8 +135,8 @@ export class BottleSyncService {
                 where: { id: clientBottle.id },
                 data: {
                   name: globalBottle.name,
-                  type: globalBottle.type,
-                  category: globalBottle.category,
+                  type: globalBottle.type as any,
+                  category: globalBottle.category as any,
                   brand: globalBottle.brand,
                   color: globalBottle.color,
                   milliliters: globalBottle.milliliters,

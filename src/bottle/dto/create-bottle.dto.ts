@@ -1,23 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CategoryBottle, Color, TypeBottle } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { IsString, IsNumber, IsOptional, IsBoolean, IsUrl, IsEnum, IsDateString, Matches } from 'class-validator';
-import { join } from 'path';
-export enum TypeBottle {
-    DARK_BEER = 'DARK_BEER',
-    RED_WINE = 'RED_WINE',
-    TAMARIND_VODKA = 'TAMARIND_VODKA',
-}
-
-export enum CategoryBottle {
-    WHISKEY = 'WHISKEY',
-    TEQUILA = 'TEQUILA',
-    VODKA = 'VODKA',
-}
-
-export enum Color {
-    BLACK = 'BLACK',
-    WHITE = 'WHITE',
-}
 
 export class CreateBottleDto {
     @ApiProperty({ example: 'Tequila Sunrise' })

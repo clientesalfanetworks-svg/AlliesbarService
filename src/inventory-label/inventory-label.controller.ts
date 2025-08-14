@@ -11,9 +11,7 @@ export class InventoryLabelController {
 
       @Get()
       async getAllInventoryLabels(@Req() req: any): Promise<any> {
-            console.log("Fetching all inventory labels for client ID:", req.user.clientId);
             const clientId = req.user.clientId;
-            console.log("Client ID:", clientId);
             const response = await this.inventoryLabelService.findAll(clientId);
             if (response.status === 404) {
                   throw new NotFoundException(response["message"]);
@@ -23,7 +21,6 @@ export class InventoryLabelController {
 
       @Get(':id')
       async getInventoryLabelById(@Req() req: any, @Param('id', ParseIntPipe) id: number): Promise<any> {
-            console.log("Fetching inventory label with ID:", req.user.clientId);
             const clientId = req.user.clientId;
             const response = await this.inventoryLabelService.findOne(id, clientId);
             if (response.status === 404) {

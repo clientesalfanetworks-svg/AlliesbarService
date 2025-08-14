@@ -9,6 +9,169 @@ export class FinderClientBottleService {
 
     constructor(private readonly httpService: HttpService) { }
 
+    private normalizeToken(s?: string) {
+        if (!s) return '';
+        return s
+            .trim()
+            .toUpperCase()
+            .normalize('NFKD') // remove accents where possible
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^A-Z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+    }
+
+    private mapToCategoryBottle(original?: string) {
+        if (!original) return original ?? '';
+        const v = original.toLowerCase();
+
+        // heuristics -> preferred explicit mappings
+        if (v.includes('whisk')) return 'WHISKEY';
+        if (v.includes('vodka')) return 'VODKA';
+        if (v.includes('rum')) return 'RUM';
+        if (v.includes('tequila')) return 'TEQUILA';
+        if (v.includes('mezcal')) return 'MEZCAL';
+        if (v.includes('gin')) return 'GIN';
+        if (v.includes('brandy') || v.includes('cognac')) return 'BRANDY';
+        if (v.includes('wine')) return 'WINE';
+        if (v.includes('beer')) return 'BEER';
+        if (v.includes('cider')) return 'CIDER';
+        if (v.includes('sake')) return 'SAKE';
+        if (v.includes('mead')) return 'MEAD';
+        if (v.includes('pisco')) return 'PISCO';
+        if (v.includes('grappa')) return 'GRAPPA';
+        if (v.includes('rakia') || v.includes('ouzo')) return 'RAKIA';
+        if (v.includes('liqueur')) return 'LIQUEUR';
+        if (v.includes('amaretto')) return 'AMARETTO';
+        if (v.includes('baileys')) return 'BAILEYS';
+        if (v.includes('limoncello')) return 'LIMONCELLO';
+        if (v.includes('bourbon')) return 'BOURBON';
+
+        // validate against allowed category tokens (schema values)
+        const allowed = new Set([
+          'WHISKEY','WHISKY','VODKA','RUM','TEQUILA','MEZCAL','GIN','AGUARDIENTE','BRANDY','COGNAC',
+          'WINE','BEER','CIDER','SAKE','MEAD','PISCO','GRAPPA','BACANORA','SOTOL','RAICILLA','BAIJIU','SOJU',
+          'OUZO','RAKIA','LIQUEUR','AMARETTO','BAILEYS','LIMONCELLO','CHARTREUSE','PULQUE','BOURBON','MOONSHINE',
+          'CACHAÇA','FERNET','CLERICOT','CARAJILLO'
+        ]);
+
+        const token = this.normalizeToken(original);
+        if (allowed.has(token)) return token;
+
+        // try uppercase without accents/spaces
+        const simple = original.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase();
+        if (allowed.has(simple)) return simple;
+
+        // fallback: return normalized original so admin can see a standard string
+        return token;
+    }
+
+    private mapToTypeBottle(original?: string) {
+        if (!original) return original ?? '';
+        const v = original.toLowerCase();
+
+        // specific heuristics
+        if (v.includes('beer')) {
+            if (v.includes('dark') || v.includes('stout') || v.includes('porter')) return 'DARK_BEER';
+            if (v.includes('craft')) return 'CRAFT';
+            return 'DARK_BEER';
+        }
+        if (v.includes('red wine') || (v.includes('wine') && v.includes('red'))) return 'RED_WINE';
+        if (v.includes('ros') || v.includes('rose') || v.includes('rosé')) return 'ROSÉ';
+        if (v.includes('white') && v.includes('wine')) return 'WHITE';
+        if (v.includes('sparkling')) return 'SPARKLING';
+        if (v.includes('vodka') || v.includes('clear')) return 'CLEAR';
+        if (v.includes('light')) return 'LIGHT';
+        if (v.includes('aged') || v.includes('old') || v.includes('extra') || v.includes('añejo') || v.includes('anejo')) return 'AGED';
+        if (v.includes('flav') || v.includes('flavored')) return 'FLAVORED';
+        if (v.includes('tamarind')) return 'TAMARIND_VODKA';
+        if (v.includes('pasteur')) return 'PASTEURIZED';
+        if (v.includes('natural')) return 'NATURAL';
+        if (v.includes('ferment')) return 'FERMENTED';
+        if (v.includes('gold')) return 'GOLD';
+        if (v.includes('craft')) return 'CRAFT';
+        if (v.includes('red') && !v.includes('wine')) return 'RED';
+        if (v.includes('orange')) return 'ORANGE';
+
+        // allowed type tokens from schema
+        const allowedTypes = new Set([
+          'DARK_BEER','RED_WINE','TAMARIND_VODKA','DARK','CLEAR','LIGHT','CRAFT','WHITE','ROSÉ','RED',
+          'ORANGE','FLAVORED','GOLD','AGED','OLD','EXTRA_OLD','NATURAL','FERMENTED','PASTEURIZED','SPARKLING'
+        ]);
+
+        // candidate from normalizeToken
+        const candidate = this.normalizeToken(original);
+        if (allowedTypes.has(candidate)) return candidate;
+
+        // some inputs already come in enum-like form (ANEJO_CRISTALINO_TEQUILA) — try find known token inside
+        for (const t of allowedTypes) {
+          if (original.toUpperCase().includes(t.replace(/[^A-Z0-9]+/g, '_'))) return t;
+        }
+
+        // try simple uppercase without accents/spaces
+        const simple = original.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase();
+        if (allowedTypes.has(simple)) return simple;
+
+        // fallback to a safe default that exists in enum
+        return 'NATURAL';
+    }
+
+    // new: map color to Prisma Color enum tokens (BLACK | WHITE)
+    private mapToColor(original?: string) {
+        if (!original) return 'BLACK';
+        const v = original.toLowerCase();
+
+        // heuristics
+        if (v.includes('white') || v.includes('blanco')) return 'WHITE';
+        if (v.includes('black') || v.includes('negro')) return 'BLACK';
+
+        // try normalized token
+        const token = this.normalizeToken(original);
+        const allowed = new Set(['BLACK', 'WHITE']);
+        if (allowed.has(token)) return token;
+
+        // try simple uppercase without accents/spaces
+        const simple = original.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase();
+        if (allowed.has(simple)) return simple;
+
+        // fallback safe default
+        return 'BLACK';
+    }
+
+    // convierte strings como "97.95 €" o "1.234,56€" a number
+    private parseRetailPrice(original?: string | number): number {
+        if (original == null) return 0;
+        if (typeof original === 'number') return original;
+
+        let s = String(original).trim();
+        // mantener solo dígitos, puntos, comas y signo negativo
+        s = s.replace(/[^\d\.,-]/g, '');
+
+        if (s === '') return 0;
+
+        // si contiene ambos separadores, determinar cuál es decimal según la última aparición
+        if (s.includes('.') && s.includes(',')) {
+            if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+                // formato: "1.234,56" -> eliminar miles (.) y reemplazar decimal (,) por .
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                // formato: "1,234.56" -> eliminar miles (,) y dejar .
+                s = s.replace(/,/g, '');
+            }
+        } else if (s.includes(',')) {
+            // solo comas: si termina con ,dd considerarla decimal, sino eliminar comas
+            if (/,?\d{1,2}$/.test(s) && s.indexOf(',') === s.length - (s.match(/,\d+$/)?.[0]?.length ?? 0)) {
+                s = s.replace(',', '.');
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else {
+            // solo puntos -> eliminar posibles separadores de miles si hay más de one and last isn't decimal? simplest: keep as is
+        }
+
+        const n = parseFloat(s);
+        return Number.isFinite(n) ? n : 0;
+    }
+
     /**
        * Busca información de una botella por su código UPC/barcode
        * @param upc Código UPC de la botella (12 o 13 dígitos)
@@ -72,14 +235,15 @@ export class FinderClientBottleService {
                 upc: data.upc ?? "N/A",
                 name: data.name ?? "N/A",
                 brand: data.brand ?? "N/A",
-                type: data.type ?? "N/A",
-                category: data.category ?? "N/A",
+                // mapear category/type a tokens del enum cuando sea posible
+                type: this.mapToTypeBottle(data.type ?? data.category) || this.normalizeToken(data.type),
+                category: this.mapToCategoryBottle(data.category ?? data.type) || this.normalizeToken(data.category),
                 volume_ml: data.volume_ml ?? 0,
                 height_cm: data.height_cm ?? 0,
-                color: data.color ?? "N/A",
+                color: this.mapToColor(data.color ?? data.category ?? data.type),
                 country_of_origin: data.country_of_origin ?? "N/A",
                 manufacture: data.manufacture ?? "N/A",
-                retail_price: data.retail_price ?? 0,
+                retail_price: this.parseRetailPrice(data.retail_price),
             };
 
             return {

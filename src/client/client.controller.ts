@@ -19,7 +19,6 @@ export class ClientController {
     const superAdminId = req.user.sub;
 
     const result = await this.clientService.create(createClientDto, superAdminId);
-    console.log("Client created successfully:", result);
      // Verificar si lo que recibimos tiene un status (indicando error)
     if (result && 'status' in result) {
       // Es una respuesta de error

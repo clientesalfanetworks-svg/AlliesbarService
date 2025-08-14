@@ -90,7 +90,6 @@ export class ClientBottleController {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
     const userId = req.user.userId;
-    console.log(userId)
 
     return await this.bottleSyncService.syncBottlesToClient(clientId, userId, options);
   }

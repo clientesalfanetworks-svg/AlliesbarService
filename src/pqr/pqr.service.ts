@@ -25,6 +25,9 @@ export class PqrService {
   async findOne(id: number) {
     return this.prisma.pQR.findUnique({
       where: { id },
+      include:{
+        client: true
+      }
     });
   }
 

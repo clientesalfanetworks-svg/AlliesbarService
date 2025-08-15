@@ -29,9 +29,11 @@ import {
 import { FinderInventoryService } from './service/finder.service';
 import { RequirePermissions } from 'src/common/decorator/days-validation/require-permissions.decorator';
 import { Action, Resource } from 'src/config/policies';
+import { RoleAccessGuard } from 'src/auth/guard/rbac.guard';
 
 @Controller('inventory')
 @UseGuards(JwtAuthGuard)
+@UseGuards(RoleAccessGuard)
 @ApiBearerAuth()
 export class InventoryController {
   constructor(
@@ -40,7 +42,7 @@ export class InventoryController {
   ) {}
 
   @Post('create')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.CREATE })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.CREATE })
   async createInventory(@Body() data: CreateInventoryDto, @Req() req) {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
@@ -58,7 +60,7 @@ export class InventoryController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
   async findPaginated(
     @Req() req: any,
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
@@ -98,7 +100,7 @@ export class InventoryController {
   }
 
   @Patch('read/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.CHECKIN })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.CHECKIN })
   async checkinInventory(
     @Body() data: ReadInventoryDto,
     @Req() req,
@@ -112,7 +114,7 @@ export class InventoryController {
   // COURTESY
 
   @Patch('broken/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.BROKEN })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.BROKEN })
   @UseInterceptors(FileInterceptor('photo'))
   async brokenInventory(
     @UploadedFile(
@@ -142,7 +144,7 @@ export class InventoryController {
   }
 
   @Patch('courtesy/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.COURTESY })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.COURTESY })
   async courtesyInventory(
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
@@ -153,7 +155,7 @@ export class InventoryController {
   }
 
   @Patch('checkout/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.CHECKOUT })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.CHECKOUT })
   async checkoutInventory(
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
@@ -164,7 +166,7 @@ export class InventoryController {
   }
 
   @Get('by-tottle/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
   async getExistingBottleById(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,
@@ -174,7 +176,7 @@ export class InventoryController {
   }
 
   @Get('/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
   async getInventoryById(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,
@@ -184,7 +186,7 @@ export class InventoryController {
   }
 
   @Get('actions/:id')
-  @RequirePermissions({ source: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
   async getActionByInventory(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,

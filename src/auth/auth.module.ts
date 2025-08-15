@@ -8,6 +8,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { SuperUserModule } from 'src/super-user/super-user.module';
 import { TokenService } from './token/token.service';
 import { WebAuthnService } from 'src/web-authn-credential/service/webathn.service';
+import { PermissionsService } from './permisssions.service';
 
 @Module({
   imports: [
@@ -20,7 +21,13 @@ import { WebAuthnService } from 'src/web-authn-credential/service/webathn.servic
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, TokenService, WebAuthnService],
-  exports: [AuthService, JwtModule],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    TokenService,
+    WebAuthnService,
+    PermissionsService,
+  ],
+  exports: [AuthService, JwtModule, PermissionsService],
 })
 export class AuthModule {}

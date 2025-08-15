@@ -51,10 +51,10 @@ export enum Action {
   SHARE = 'share',
 }
 
-type Policy = Record<string, { actions: string[] }>;
+type Policies = Record<string, { actions: string[] }>;
 
 // Policies por recurso
-export const RESOURCE_POLICIES: Policy = {
+export const RESOURCE_POLICIES: Policies = {
   [Resource.INVENTORY]: {
     actions: [
       Action.CREATE,

@@ -1,8 +1,9 @@
 import { SetMetadata } from '@nestjs/common';
 
-interface Policy {
-  source: string;
+export interface Policy {
+  resource: string;
   action: string;
+  isSuper?: boolean;
 }
 
 export const REQUIRE_POLICIES_KEY = 'require-policies';

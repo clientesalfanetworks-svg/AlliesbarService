@@ -24,6 +24,7 @@ import { NotificationClientModule } from './notification-client/notification-cli
 import { ClientLabelBottleModule } from './client-label-bottle/client-label-bottle.module';
 import { ImagesModule } from './images/images.module';
 import { RolesModule } from './roles/roles.module';
+import { CustomersModule } from './customers/customers.module';
 
 @Module({
   imports: [
@@ -49,10 +50,14 @@ import { RolesModule } from './roles/roles.module';
     ClientLabelBottleModule,
     ImagesModule,
     RolesModule,
+    CustomersModule,
   ],
-  providers: [QrcodeService, {
-    provide: APP_FILTER,
-    useClass: CriticalExceptionFilter,
-  }],
+  providers: [
+    QrcodeService,
+    {
+      provide: APP_FILTER,
+      useClass: CriticalExceptionFilter,
+    },
+  ],
 })
-export class AppModule { }
+export class AppModule {}

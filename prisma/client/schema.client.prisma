@@ -41,7 +41,6 @@ model User {
   Configuration      Configuration[]
   actions            InventoryAction[]
   WebAuthnCredential WebAuthnCredential[]
-  Role               Role[]
 }
 
 model UserRole {
@@ -67,8 +66,6 @@ model Role {
   scope       RoleScope        @default(STATION)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
-  User        User?            @relation(fields: [userId], references: [id])
-  userId      Int?
 }
 
 model RolePermission {
@@ -85,7 +82,6 @@ model RolePermission {
 
 model Permission {
   id          Int              @id @default(autoincrement())
-  name        String           @unique
   description String?
   resource    String? // ex: inventory, labels, bottle, sensor
   action      String? // ex: create, update, read, courtesy, broken, checkout
@@ -93,6 +89,8 @@ model Permission {
   roles       RolePermission[] // Relación con tabla intermedia
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
+
+  @@unique([resource, action])
 }
 
 model WebAuthnCredential {

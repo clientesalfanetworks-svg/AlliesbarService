@@ -29,6 +29,56 @@ model Super {
   cretedAt                  DateTime       @default(now())
   updatedAt                 DateTime       @updatedAt
   Bottle                    Bottle[]
+  roles                     UserRole[]
+}
+
+model UserRole {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  roleId     Int
+  user       Super    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+  assignedBy Int
+  isActive   Boolean  @default(true)
+
+  @@unique([userId, roleId])
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  description String?
+  isActive    Boolean          @default(true)
+  userRoles   UserRole[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedAt    DateTime   @default(now())
+  grantedBy    Int
+
+  @@unique([roleId, permissionId])
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  description String?
+  resource    String? // ex: inventory, labels, bottle, sensor
+  action      String? // ex: create, update, read, courtesy, broken, checkout
+  isActive    Boolean          @default(true)
+  roles       RolePermission[] // Relación con tabla intermedia
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([resource, action])
 }
 
 model Bottle {

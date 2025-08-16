@@ -14,6 +14,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
+    console.log('Validate I', payload);
     // Verificamos que el cliente exista y esté activo
     const client = await this.prismaService.client.findUnique({
       where: { id: payload.clientId },
@@ -34,6 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       name: payload.name,
       role: payload.role,
       clientId: payload.clientId,
+      roles: payload.roles,
     };
   }
 }

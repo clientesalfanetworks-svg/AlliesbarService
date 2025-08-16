@@ -27,13 +27,21 @@ import {
   PaginatedInventoryQueryDto,
 } from './dto/filter-inventory.dto';
 import { FinderInventoryService } from './service/finder.service';
-import { RequirePermissions } from 'src/common/decorator/days-validation/require-permissions.decorator';
-import { Action, Resource } from 'src/config/policies';
-import { RoleAccessGuard } from 'src/auth/guard/rbac.guard';
+import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+import { RoleAccessGuard } from 'src/auth/guard/role-acces.guard';
+
+const RESOURCE_KEY: string = 'inventory';
+enum ACTIONS {
+  CREATE = 'create',
+  READ = 'read',
+  CHECKIN = 'checkin',
+  BROKEN = 'broken',
+  CHECKOUT = 'checkout',
+  COURTESY = 'courtesy',
+}
 
 @Controller('inventory')
-@UseGuards(JwtAuthGuard)
-@UseGuards(RoleAccessGuard)
+@UseGuards(JwtAuthGuard, RoleAccessGuard)
 @ApiBearerAuth()
 export class InventoryController {
   constructor(
@@ -42,7 +50,7 @@ export class InventoryController {
   ) {}
 
   @Post('create')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.CREATE })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CREATE })
   async createInventory(@Body() data: CreateInventoryDto, @Req() req) {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
@@ -60,7 +68,7 @@ export class InventoryController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
     @Req() req: any,
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
@@ -100,7 +108,7 @@ export class InventoryController {
   }
 
   @Patch('read/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.CHECKIN })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CHECKIN })
   async checkinInventory(
     @Body() data: ReadInventoryDto,
     @Req() req,
@@ -114,7 +122,7 @@ export class InventoryController {
   // COURTESY
 
   @Patch('broken/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.BROKEN })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.BROKEN })
   @UseInterceptors(FileInterceptor('photo'))
   async brokenInventory(
     @UploadedFile(
@@ -144,7 +152,7 @@ export class InventoryController {
   }
 
   @Patch('courtesy/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.COURTESY })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.COURTESY })
   async courtesyInventory(
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
@@ -155,7 +163,7 @@ export class InventoryController {
   }
 
   @Patch('checkout/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.CHECKOUT })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CHECKOUT })
   async checkoutInventory(
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
@@ -166,7 +174,7 @@ export class InventoryController {
   }
 
   @Get('by-tottle/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async getExistingBottleById(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,
@@ -176,7 +184,7 @@ export class InventoryController {
   }
 
   @Get('/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async getInventoryById(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,
@@ -186,7 +194,7 @@ export class InventoryController {
   }
 
   @Get('actions/:id')
-  @RequirePermissions({ resource: Resource.INVENTORY, action: Action.READ })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async getActionByInventory(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,

@@ -13,12 +13,12 @@ const execAsync = promisify(exec);
 @Injectable()
 export class DatabaseService {
   private readonly logger = new Logger(DatabaseService.name);
-  
+
   constructor(
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
     private usersService: UsersService,
-  ) {}
+  ) { }
 
   /**
    * Crea una nueva base de datos para un cliente recién registrado
@@ -64,7 +64,7 @@ export class DatabaseService {
       try {
         // 6. Ejecutar migración con el esquema del cliente con manejo de errores mejorado
         this.logger.log(`Aplicando migraciones a la base de datos ${dbName}`);
-        
+
         try {
           await execAsync(
             `DATABASE_CLIENT_URL="${connectionUrl}" npx prisma db push --schema=./prisma/client/schema.client.prisma`,
@@ -88,7 +88,7 @@ export class DatabaseService {
             db_status: 'ACTIVE',
           },
         });
-        
+
         // 8. Crear tipo de usuario ADMIN en la base de datos del cliente
         const tenantDb = await this.tenantPrisma.getTenantConnection(connectionUrl, clientId);
         const adminType = await tenantDb.typeUser.create({
@@ -96,9 +96,8 @@ export class DatabaseService {
             type: 'SUPER_ADMIN',
           },
         });
-        
         // 9. Usar el servicio de usuarios para crear el usuario administrador
-        await this.usersService.create({
+        const user = await this.usersService.create({
           name: client.name,
           lastName: 'Admin',
           email: client.email,
@@ -114,15 +113,25 @@ export class DatabaseService {
           client_id: clientId,
         }, clientId);
 
+        //8.1 crear estacion Main Store
+        await tenantDb.typeStation.create({
+          data: {
+            type: "Main Store",
+            shedule: "Monday to Friday, 9 AM to 5 PM",
+            id_user: user.id,
+            days_attention: "Monday, Tuesday, Wednesday, Thursday, Friday"
+          }
+        })
+
         this.logger.log(`Base de datos ${dbName} creada exitosamente con usuario administrador`);
         return connectionUrl;
       } finally {
         // Limpiar archivo temporal
-        await unlink(tempEnvPath).catch(() => {});
+        await unlink(tempEnvPath).catch(() => { });
       }
     } catch (error) {
       this.logger.error(`Error al crear la base de datos del cliente: ${error.message}`);
-      
+
       // Actualizar estado si hay error
       try {
         await this.prisma.client.update({
@@ -132,7 +141,7 @@ export class DatabaseService {
       } catch (updateError) {
         this.logger.error(`Error al actualizar estado del cliente: ${updateError.message}`);
       }
-      
+
       throw new Error(`No se pudo crear la base de datos: ${error.message}`);
     }
   }
@@ -145,17 +154,17 @@ export class DatabaseService {
     // Caracteres seguros que no causan problemas en URLs de conexión
     const safeChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._';
     let password = '';
-    
+
     // Asegurar que la contraseña tenga al menos un caracter de cada tipo
     password += safeChars.charAt(Math.floor(Math.random() * 26)); // Mayúscula
     password += safeChars.charAt(Math.floor(Math.random() * 26) + 26); // Minúscula
     password += safeChars.charAt(Math.floor(Math.random() * 10) + 52); // Número
-    
+
     // Completar el resto de la contraseña
     for (let i = password.length; i < length; i++) {
       password += safeChars.charAt(Math.floor(Math.random() * safeChars.length));
     }
-    
+
     // Mezclar los caracteres para evitar un patrón predecible
     return password.split('').sort(() => 0.5 - Math.random()).join('');
   }

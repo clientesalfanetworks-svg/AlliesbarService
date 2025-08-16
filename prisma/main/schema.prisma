@@ -84,6 +84,7 @@ model Client {
   super     Super    @relation(fields: [id_super], references: [id])
   cretedAt  DateTime @default(now())
   updatedAt DateTime @updatedAt
+  PQR       PQR[]
 }
 
 model Notification {
@@ -93,6 +94,39 @@ model Notification {
   status    StatusNotification
   id_super  Int
   super     Super              @relation(fields: [id_super], references: [id])
+}
+
+model PQR {
+  id        Int     @id @default(autoincrement())
+  message   String?
+  id_client Int
+  client    Client  @relation(fields: [id_client], references: [id])
+
+  id_user_client Int?
+
+  upc                 String
+  bottle_name         String
+  bottle_brand        String
+  bottle_type         String
+  bottle_category     String
+  bottle_volume_ml    Float
+  bottle_height_cm    Int?
+  bottle_color        String?
+  bottle_country      String
+  bottle_manufacture  String
+  bottle_retail_price Float
+
+  // Estado de la solicitud
+  status   PqrStatus @default(PENDING)
+  response String? // Observaciones o respuesta del super admin
+
+  createdAt DateTime @default(now())
+}
+
+enum PqrStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum StatusNotification {
@@ -107,14 +141,64 @@ enum Color {
 
 enum CategoryBottle {
   WHISKEY
-  TEQUILA
+  WHISKY
   VODKA
+  RUM
+  TEQUILA
+  MEZCAL
+  GIN
+  AGUARDIENTE
+  BRANDY
+  COGNAC
+  WINE
+  BEER
+  CIDER
+  SAKE
+  MEAD
+  PISCO
+  GRAPPA
+  BACANORA
+  SOTOL
+  RAICILLA
+  BAIJIU
+  SOJU
+  OUZO
+  RAKIA
+  LIQUEUR
+  AMARETTO
+  BAILEYS
+  LIMONCELLO
+  CHARTREUSE
+  PULQUE
+  BOURBON
+  MOONSHINE
+  CACHAÇA
+  FERNET
+  CLERICOT
+  CARAJILLO
 }
 
 enum TypeBottle {
   DARK_BEER
   RED_WINE
   TAMARIND_VODKA
+  DARK
+  CLEAR
+  LIGHT
+  CRAFT
+  WHITE
+  ROSÉ
+  RED
+  ORANGE
+  FLAVORED
+  GOLD
+  AGED
+  OLD
+  EXTRA_OLD
+  NATURAL
+  FERMENTED
+  PASTEURIZED
+  SPARKLING
 }
 
 enum DbStatus {

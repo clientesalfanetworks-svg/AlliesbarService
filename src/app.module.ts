@@ -25,6 +25,7 @@ import { ClientLabelBottleModule } from './client-label-bottle/client-label-bott
 import { ImagesModule } from './images/images.module';
 import { RolesModule } from './roles/roles.module';
 import { CustomersModule } from './customers/customers.module';
+import { PqrModule } from './pqr/pqr.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { CustomersModule } from './customers/customers.module';
       provide: APP_FILTER,
       useClass: CriticalExceptionFilter,
     },
+    PqrModule,
   ],
 })
 export class AppModule {}

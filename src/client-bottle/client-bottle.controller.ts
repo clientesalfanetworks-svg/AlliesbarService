@@ -1,15 +1,5 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  Request,
-  Query,
-} from '@nestjs/common';
+
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ClientBottleService } from './client-bottle.service';
 import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
 import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
@@ -28,6 +18,8 @@ enum ACTIONS {
   DELETE = 'delete',
   SYNC = 'synchronize',
 }
+import { FinderClientBottleService } from './service/finder.service';
+import { LookupUpcDto } from './dto/lookup-upc.dto';
 
 @Controller('client-bottle')
 @UseGuards(JwtAuthGuard)
@@ -36,7 +28,8 @@ export class ClientBottleController {
   constructor(
     private readonly clientBottleService: ClientBottleService,
     private readonly bottleSyncService: BottleSyncService,
-  ) {}
+    private readonly finderService: FinderClientBottleService
+  ) { }
 
   @Post()
   @RequirePermissions({
@@ -56,6 +49,17 @@ export class ClientBottleController {
       clientId,
       userId,
     );
+  }
+
+  @Post('lookup-upc')
+  async lookupUpc(@Body() body: LookupUpcDto ) {
+    const response = await this.finderService.findBottleByUpc(body.upc);
+    if(response['statusCode'] === 400) {
+      throw new BadRequestException(response['body']);
+    } else if( response['statusCode'] === 404) {
+      throw new NotFoundException(response);
+    }
+    return response;
   }
 
   @Get()
@@ -135,7 +139,6 @@ export class ClientBottleController {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
     const userId = req.user.userId;
-    console.log(userId);
 
     return await this.bottleSyncService.syncBottlesToClient(
       clientId,

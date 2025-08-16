@@ -50,8 +50,7 @@ export class ClientController {
       createClientDto,
       superAdminId,
     );
-    console.log('Client created successfully:', result);
-    // Verificar si lo que recibimos tiene un status (indicando error)
+
     if (result && 'status' in result) {
       // Es una respuesta de error
       if (result.status === 409) {

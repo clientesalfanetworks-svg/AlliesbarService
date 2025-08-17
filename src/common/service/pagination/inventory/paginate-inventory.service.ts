@@ -49,16 +49,15 @@ export class PaginationInventoryService {
             select: {
               id: true,
               name: true,
-              email: true
-            }
-          }
+              email: true,
+            },
+          },
         },
         orderBy: {
           updatedAt: 'desc',
         },
         activatePaginated: finalActivatePaginated,
-        buildWhereClause: (filters) =>
-          this.buildInventoryWhereClause(filters),
+        buildWhereClause: (filters) => this.buildInventoryWhereClause(filters),
       });
     } catch (error) {
       console.error('Error paginating inventory:', error);
@@ -67,48 +66,49 @@ export class PaginationInventoryService {
   }
 
   /**
- * Construye la cláusula where para el inventario compatible con MySQL
- */
-private buildInventoryWhereClause(filters?: FilterInventoryDto): any {
-  const whereClause: any = {};
+   * Construye la cláusula where para el inventario compatible con MySQL
+   */
+  private buildInventoryWhereClause(filters?: FilterInventoryDto): any {
+    const whereClause: any = {};
 
-  if (!filters) return whereClause;
+    if (!filters) return whereClause;
 
-  // Filtros básicos
-  if (filters.id_bottle) {
-    whereClause.id_bottle = filters.id_bottle;
+    // Filtros básicos
+    if (filters.id_bottle) {
+      whereClause.id_bottle = filters.id_bottle;
+    }
+
+    if (filters.id_station) {
+      whereClause.id_station = filters.id_station;
+    }
+
+    if (filters.status) {
+      whereClause.status = filters.status;
+    }
+
+    if (filters.discharge_date) {
+      whereClause.discharge_date = new Date(filters.discharge_date);
+    }
+
+    // Filtro de búsqueda - IMPORTANTE: cambio de sintaxis para MySQL
+    if (filters.search && filters.search.trim() !== '') {
+      const searchTerm = filters.search.trim();
+
+      // // Usar startsWith o equals en lugar de contains para MySQL
+      // whereClause.OR = [
+      //   { bottle: { brand: { startsWith: searchTerm } } },
+      //   { bottle: { name: { startsWith: searchTerm } } },
+      //   { bottle: { category: { startsWith: searchTerm } } },
+      // ];
+
+      // Alternativa: usar equals
+      whereClause.OR = [
+        { bottle: { brand: { contains: searchTerm } } },
+        { bottle: { name: { contains: searchTerm } } },
+        { station: { type: { contains: searchTerm } } },
+      ];
+    }
+
+    return whereClause;
   }
-
-  if (filters.id_station) {
-    whereClause.id_station = filters.id_station;
-  }
-
-  if (filters.status) {
-    whereClause.status = filters.status;
-  }
-
-  if (filters.discharge_date) {
-    whereClause.discharge_date = new Date(filters.discharge_date);
-  }
-
-  // Filtro de búsqueda - IMPORTANTE: cambio de sintaxis para MySQL
-  if (filters.search && filters.search.trim() !== '') {
-    const searchTerm = filters.search.trim();
-
-    // // Usar startsWith o equals en lugar de contains para MySQL
-    // whereClause.OR = [
-    //   { bottle: { brand: { startsWith: searchTerm } } },
-    //   { bottle: { name: { startsWith: searchTerm } } },
-    //   { bottle: { category: { startsWith: searchTerm } } }
-    // ];
-    
-    // Alternativa: usar equals
-    whereClause.OR = [
-      { bottle: { brand: { equals: searchTerm } } },
-      { bottle: { name: { equals: searchTerm } } },
-    ];
-  }
-
-  return whereClause;
-}
 }

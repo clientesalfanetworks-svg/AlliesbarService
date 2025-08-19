@@ -52,6 +52,7 @@ import { PqrModule } from './pqr/pqr.module';
     ImagesModule,
     RolesModule,
     CustomersModule,
+    PqrModule,
   ],
   providers: [
     QrcodeService,
@@ -59,7 +60,6 @@ import { PqrModule } from './pqr/pqr.module';
       provide: APP_FILTER,
       useClass: CriticalExceptionFilter,
     },
-    PqrModule,
   ],
 })
 export class AppModule {}

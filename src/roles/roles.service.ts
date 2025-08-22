@@ -13,7 +13,7 @@ export class RolesService {
   constructor(
     private tenantPrisma: TenantPrismaService,
     private exceptionService: ExceptionService,
-  ) {}
+  ) { }
   async create(createRoleDto: CreateRoleDto, clientId: number): Promise<any> {
     try {
       const tenantDB = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -80,14 +80,14 @@ export class RolesService {
 
       if (existingRoleWithSamePermissions) {
         throw new ConflictException(
-          `Already exist a role with same scope and permissions: "${existingRoleWithSamePermissions.name}". `,
+          `Already exist a role with same scope and permissions: ${existingRoleWithSamePermissions.name} `,
         );
       }
 
       const newRole = await tenantDB.role.create({
         data: {
           name: createRoleDto.name,
-          description: createRoleDto.decription,
+          description: createRoleDto.description,
           scope: createRoleDto.scope,
           permissions: {
             create: permissionIds.map((permissionId) => ({
@@ -117,7 +117,7 @@ export class RolesService {
     }
   }
 
-  async findAll(clientId: number) {
+  async findAll(clientId: number): Promise<any[] | undefined> {
     try {
       const tenantDB = await this.tenantPrisma.getClientDbConnection(clientId);
 
@@ -125,6 +125,11 @@ export class RolesService {
         select: {
           id: true,
           name: true,
+          scope: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+          description: true,
           permissions: {
             select: {
               permission: {
@@ -132,6 +137,7 @@ export class RolesService {
                   id: true,
                   action: true,
                   resource: true,
+                  isActive: true,
                 },
               },
             },
@@ -150,6 +156,23 @@ export class RolesService {
     } catch (error) {
       console.error(`Error al listar roles`);
       this.exceptionService.handleException(error, 'findAll', 'role');
+    }
+  }
+
+  async findAllPermissions(clientId: number): Promise<any[] | undefined> {
+    try {
+      const tenantDB = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      const permissions = await tenantDB.permission.findMany({
+        where: {
+          isActive: true,
+        },
+      });
+
+      return permissions;
+    } catch (error) {
+      console.error(`Error al listar permisos`);
+      this.exceptionService.handleException(error, 'findAllPermissions', 'permission');
     }
   }
 
@@ -192,8 +215,55 @@ export class RolesService {
     }
   }
 
-  update(id: number, updateRoleDto: UpdateRoleDto) {
-    return `This action updates a #${id} role`;
+  async update(id: number, updateRoleDto: UpdateRoleDto, clientId: number, userId: number): Promise<any> {
+    try {
+      const tenantDB = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      const addPermissions = updateRoleDto.addPermissions ?? [];
+      const removePermissions = updateRoleDto.removePermissions ?? [];
+
+      // build permissions update object only with operations that exist
+      const permissionsOps: any = {};
+      if (addPermissions.length > 0) {
+        permissionsOps.create = addPermissions.map((permission) => ({
+          permission: { connect: { id: permission.id } },
+          grantedAt: new Date(),
+          grantedBy: userId,
+        }));
+      }
+      if (removePermissions.length > 0) {
+        permissionsOps.deleteMany = removePermissions.map((permission) => ({
+          permissionId: permission.id,
+        }));
+      }
+
+      const data: any = {
+        // whitelist only real Role fields
+        name: updateRoleDto.name,
+        description: updateRoleDto.description,
+        scope: updateRoleDto.scope,
+      };
+
+      // attach permissions operations only if any
+      if (Object.keys(permissionsOps).length > 0) {
+        data.permissions = permissionsOps;
+      }
+
+      const updatedRole = await tenantDB.role.update({
+        where: { id },
+        data,
+        include: {
+          permissions: {
+            include: { permission: true },
+          },
+        },
+      });
+
+      return updatedRole;
+    } catch (error) {
+      console.error(`Error al actualizar role: ${error}`);
+      this.exceptionService.handleException(error, 'update', 'role');
+    }
   }
 
   remove(id: number) {

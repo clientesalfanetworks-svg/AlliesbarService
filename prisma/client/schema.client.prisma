@@ -29,8 +29,8 @@ model User {
   client_id          Int
   blood_type         String
   emergency_number   String
-  id_type_user       Int
-  typeUser           TypeUser             @relation(fields: [id_type_user], references: [id])
+  // id_type_user       Int
+  // typeUser           TypeUser             @relation(fields: [id_type_user], references: [id])
   bottles            BottleClient[]
   userRoles          UserRole[]
   inventories        Inventory[]
@@ -108,11 +108,11 @@ model WebAuthnCredential {
   createdAt         DateTime  @default(now())
 }
 
-model TypeUser {
-  id   Int    @id @default(autoincrement())
-  type String
-  User User[]
-}
+// model TypeUser {
+//   id   Int    @id @default(autoincrement())
+//   type String
+//   User User[]
+// }
 
 model BottleClient {
   id              Int                   @id @default(autoincrement())

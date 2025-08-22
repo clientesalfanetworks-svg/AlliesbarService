@@ -41,7 +41,6 @@ export class UsersService {
           address: createUserDto.address || 'Sin dirección',
           blood_type: createUserDto.blood_type || 'No especificado',
           emergency_number: createUserDto.emergency_number || 'No especificado',
-          id_type_user: parseInt(createUserDto.id_type_user),
           password: hashedPassword,
           client_id: clientId,
         },
@@ -101,7 +100,6 @@ export class UsersService {
         where: { id },
         include: {
           WebAuthnCredential: true, // Incluir credenciales biométricas
-          typeUser: true, // Incluir el tipo de usuario
         },
       });
       if (!user) {
@@ -123,7 +121,6 @@ export class UsersService {
       return tenantDb.user.findMany({
         include: {
           WebAuthnCredential: true, // Incluir credenciales biométricas
-          typeUser: true,
         },
       });
     } catch (error) {

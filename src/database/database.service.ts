@@ -91,11 +91,7 @@ export class DatabaseService {
 
         // 8. Crear tipo de usuario ADMIN en la base de datos del cliente
         const tenantDb = await this.tenantPrisma.getTenantConnection(connectionUrl, clientId);
-        const adminType = await tenantDb.typeUser.create({
-          data: {
-            type: 'SUPER_ADMIN',
-          },
-        });
+       
         // 9. Usar el servicio de usuarios para crear el usuario administrador
         const user = await this.usersService.create({
           name: client.name,
@@ -109,7 +105,6 @@ export class DatabaseService {
           address: 'Dirección principal',
           blood_type: 'No especificado',
           emergency_number: 'No especificado',
-          id_type_user: adminType.id.toString(),
           client_id: clientId,
         }, clientId);
 

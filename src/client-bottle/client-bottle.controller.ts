@@ -52,11 +52,11 @@ export class ClientBottleController {
   }
 
   @Post('lookup-upc')
-  async lookupUpc(@Body() body: LookupUpcDto ) {
+  async lookupUpc(@Body() body: LookupUpcDto) {
     const response = await this.finderService.findBottleByUpc(body.upc);
-    if(response['statusCode'] === 400) {
+    if (response['statusCode'] === 400) {
       throw new BadRequestException(response['body']);
-    } else if( response['statusCode'] === 404) {
+    } else if (response['statusCode'] === 404) {
       throw new NotFoundException(response);
     }
     return response;
@@ -85,6 +85,7 @@ export class ClientBottleController {
     action: ACTIONS.READ,
   })
   async findOne(@Param('id') id: string, @Request() req) {
+    console.log("Entra aqui++++++", id)
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
 

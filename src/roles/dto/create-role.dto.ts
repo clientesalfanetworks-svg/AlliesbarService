@@ -7,11 +7,13 @@ import {
   IsPositive,
   IsString,
   Min,
+  minLength,
   MinLength,
   ValidateNested,
+  ArrayMinSize
 } from 'class-validator';
 
-class PermissionDto {
+export class PermissionDto {
   @IsPositive()
   @IsNotEmpty()
   @IsNumber()
@@ -23,7 +25,7 @@ class PermissionDto {
   id: number;
 }
 
-enum RoleScope {
+export enum RoleScope {
   GLOBAL = 'GLOBAL',
   STATION = 'STATION',
   REGIONAL = 'REGIONAL',
@@ -31,6 +33,8 @@ enum RoleScope {
 
 export class CreateRoleDto {
   @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
   @ApiProperty({
     example: [{ id: 1 }, { id: 2 }],
     description: 'ID of permissions',
@@ -57,11 +61,10 @@ export class CreateRoleDto {
   name: string;
 
   @IsString()
-  @IsNotEmpty()
   @ApiProperty({
     example: 'Manage data of station',
     description: 'goal of role',
     type: String,
   })
-  decription: string;
+  description: string;
 }

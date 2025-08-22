@@ -66,11 +66,7 @@ export class CreateUserDto {
     @IsString()
     emergency_number?: string;
 
-    @ApiProperty({ example: '1' })
-    @IsNotEmpty()
-    @IsString()
-    id_type_user: string;
-
+ 
     @ApiProperty({ example: 'password123' })
     @IsNotEmpty()
     @IsString()

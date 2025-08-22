@@ -47,6 +47,7 @@ export class NotificationClientService {
       }
       return response;
     } catch (error) {
+      console.log("Error fetching notifications++++++++++++:", error);
       this.logger.error(`Error fetching notifications: ${error.message}`, error.stack);
       throw new Error(`Failed to fetch notifications: ${error.message}`);
     }

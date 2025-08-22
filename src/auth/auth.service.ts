@@ -15,7 +15,7 @@ export class AuthService {
     private tenantPrisma: TenantPrismaService,
     private jwtService: JwtService,
     private superUserService: SuperUserService,
-  ) {}
+  ) { }
 
   /**
    * Autenticación de usuario en la base de datos del cliente
@@ -52,7 +52,6 @@ export class AuthService {
           const user = await tenantDb.user.findUnique({
             where: { email: loginDto.email },
             include: {
-              typeUser: true,
               userRoles: {
                 select: {
                   role: {
@@ -116,10 +115,11 @@ export class AuthService {
         email: foundUser.email,
         name: `${foundUser.name} ${foundUser.lastName}`,
         byometric_key: foundUser.byometric_key, // Incluimos la llave biométrica si existe
-        role: foundUser.typeUser.type,
+        role: foundUser.userRoles,
         clientId: clientInfo.id,
         clientName: clientInfo.name,
         roles: formattedRoles,
+        isSuperAdmin: false,
       };
 
       this.logger.log(
@@ -133,7 +133,6 @@ export class AuthService {
           email: foundUser.email,
           name: foundUser.name,
           lastName: foundUser.lastName,
-          role: foundUser.typeUser.type,
           roles: formattedRoles,
         },
         client: {
@@ -166,8 +165,7 @@ export class AuthService {
         sub: superUser.id,
         email: superUser.email_personal,
         name: superUser.name,
-        role: 'UNIVERSAL_SUPER_ADMIN', // Rol fijo para super usuarios
-        isSuperAdmin: true, // Flag para identificar super usuarios
+        isSuperAdmin: true,
       };
 
       return {

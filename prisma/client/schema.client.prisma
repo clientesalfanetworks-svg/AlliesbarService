@@ -67,21 +67,21 @@ model TypeUser {
 model BottleClient {
   id              Int                   @id @default(autoincrement())
   name            String
-  type            TypeBottleClient
-  category        CategoryBottleClient
-  brand           String
-  color           ColorClient
-  milliliters     Float
-  height          Int
-  countryOfOrigin String
-  manufacture     String
-  barcode         String                @unique
+  type            TypeBottleClient?
+  category        CategoryBottleClient?
+  brand           String?
+  color           ColorClient?
+  milliliters     Float?
+  height          Int?
+  countryOfOrigin String?
+  manufacture     String?
+  barcode         String?                @unique
   QRCode          String                @unique
-  productionDate  DateTime              @db.Date
-  photo           String
-  cost            Int
-  container       String
-  retailPrice     Int
+  productionDate  DateTime?              @db.Date
+  photo           String?
+  cost            Int?
+  container       String?
+  retailPrice     Int?
   id_user         Int
   global_id       Int                   @unique
   user            User                  @relation(fields: [id_user], references: [id])

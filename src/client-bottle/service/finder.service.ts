@@ -1,13 +1,21 @@
 import { HttpService } from "@nestjs/axios";
 import { Injectable, Logger } from "@nestjs/common";
 import { firstValueFrom } from "rxjs";
+import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
+import { PaginationClientBottleService } from 'src/common/service/pagination/client/bottle/paginate-client-bottle.service';
+import { FilterClientBottleDto } from 'src/client-bottle/dto/filter-client-bottle.dto';
+import { PaginatedResponse } from 'src/common/service/interfaces/pagination-service';
 
 @Injectable()
 export class FinderClientBottleService {
     private readonly logger = new Logger(FinderClientBottleService.name);
     private readonly upcApiUrl = 'https://ne28kaqljg.execute-api.us-east-1.amazonaws.com/upc';
 
-    constructor(private readonly httpService: HttpService) { }
+    constructor(
+        private readonly httpService: HttpService,
+        private readonly tenantPrisma: TenantPrismaService,
+        private readonly paginationClientBottle: PaginationClientBottleService,
+    ) { }
 
     private normalizeToken(s?: string) {
         if (!s) return '';
@@ -274,5 +282,37 @@ export class FinderClientBottleService {
                 statusCode: 500
             };
         }
+    }
+
+    /**
+     * Paginado de BottleClient en la DB del tenant.
+     * @param clientId id del cliente/tenant
+     * @param page página (default 1)
+     * @param limit items por página (default 10)
+     * @param filters filtros tipo FilterClientBottleDto
+     * @param activatePaginated si false devuelve todos los registros
+     */
+    async findClientBottlesPaginated(
+      clientId: number,
+      page = 1,
+      limit = 10,
+      filters?: FilterClientBottleDto,
+      activatePaginated = true,
+    ): Promise<PaginatedResponse<any>> {
+      try {
+        this.logger.log(`Paginando BottleClient para tenant ${clientId} page=${page} limit=${limit}`);
+        const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+        const result = await this.paginationClientBottle.paginateClientBottle({
+          prisma: tenantDb,
+          page,
+          limit,
+          filters,
+          activatePaginated,
+        });
+        return result;
+      } catch (err) {
+        this.logger.error(`Error en paginado BottleClient tenant ${clientId}: ${err?.message ?? err}`);
+        throw err;
+      }
     }
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { PaginationInventoryService } from "src/common/service/pagination/inventory/paginate-inventory.service";
+import { PaginationInventoryService } from "src/common/service/pagination/client/inventory/paginate-inventory.service";
 import { FilterInventoryDto } from "../dto/filter-inventory.dto";
 import { PaginatedResponse } from "src/common/service/interfaces/pagination-service";
 import { TenantPrismaService } from "src/prisma/tenant-prisma.service";

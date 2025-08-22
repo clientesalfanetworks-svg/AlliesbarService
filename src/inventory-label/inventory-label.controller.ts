@@ -1,13 +1,15 @@
-import { Controller, Get, NotFoundException, Param, ParseIntPipe, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseIntPipe, Req, UseGuards } from '@nestjs/common';
 import { InventoryLabelService } from './inventory-label.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth} from '@nestjs/swagger';
 
 @Controller('inventory-label')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class InventoryLabelController {
-      constructor(private readonly inventoryLabelService: InventoryLabelService) { }
+      constructor(
+            private readonly inventoryLabelService: InventoryLabelService,
+      ) { }
 
       @Get()
       async getAllInventoryLabels(@Req() req: any): Promise<any> {

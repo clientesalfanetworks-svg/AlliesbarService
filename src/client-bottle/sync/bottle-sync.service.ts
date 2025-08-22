@@ -14,7 +14,7 @@ export class BottleSyncService {
     private tenantPrisma: TenantPrismaService,
     private counterService: CounterService,
     private clientLabelBottleService: ClientLabelBottleService,
-  ) {}
+  ) { }
 
   /**
    * Sincroniza botellas del catálogo global a la base de datos del cliente
@@ -95,12 +95,13 @@ export class BottleSyncService {
                 barcode: globalBottle.barcode,
                 QRCode: globalBottle.QRCode,
                 productionDate:
-                  globalBottle.productionDate ||
-                  new Date(globalBottle.productionDate),
+                  globalBottle.productionDate ?
+                    new Date(globalBottle.productionDate) :
+                    null,
                 photo: globalBottle.photo, // Asumiendo que image_url es el campo correcto
-                cost: parseFloat(globalBottle.cost.toString()),
+                cost: globalBottle.cost ? parseFloat(globalBottle.cost.toString()) : 0,
                 container: globalBottle.container,
-                retailPrice: parseFloat(globalBottle.retailPrice.toString()),
+                retailPrice: globalBottle.retailPrice ? parseFloat(globalBottle.retailPrice.toString()) : 0,
                 id_user: userId,
                 global_id: globalBottle.id, // ID de la botella en el catálogo maestro
               },
@@ -146,12 +147,12 @@ export class BottleSyncService {
                   barcode: globalBottle.barcode,
                   QRCode: globalBottle.QRCode,
                   productionDate:
-                    globalBottle.productionDate ||
-                    new Date(globalBottle.productionDate),
+                    globalBottle.productionDate ?
+                      new Date(globalBottle.productionDate) : null,
                   photo: globalBottle.photo, // Asumiendo que image_url es el campo correcto
-                  cost: parseFloat(globalBottle.cost.toString()),
+                  cost: globalBottle.cost ? parseFloat(globalBottle.cost.toString()) : null,
                   container: globalBottle.container,
-                  retailPrice: parseFloat(globalBottle.retailPrice.toString()),
+                  retailPrice: globalBottle.retailPrice ? parseFloat(globalBottle.retailPrice.toString()) : null,
                 },
               });
               await tenantDb.bottleClient.update({

@@ -5,10 +5,11 @@ import { AuthModule } from 'src/auth/auth.module';
 import { NotificationModule } from 'src/notification/notification.module';
 import { CommonModule } from 'src/common/common.module';
 import { ImagesModule } from 'src/images/images.module';
+import { BottleImportService } from './service/import.service';
 
 @Module({
   imports: [AuthModule, NotificationModule, CommonModule, ImagesModule],
   controllers: [BottleController],
-  providers: [BottleService],
+  providers: [BottleService, BottleImportService],
 })
-export class BottleModule {}
+export class BottleModule { }

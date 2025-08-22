@@ -7,15 +7,17 @@ import { CounterService } from 'src/counter/counter.service';
 import { ClientLabelBottleModule } from 'src/client-label-bottle/client-label-bottle.module';
 import { FinderClientBottleService } from './service/finder.service';
 import { HttpModule } from '@nestjs/axios';
+import { PaginationModule } from 'src/common/service/pagination/pagination.module';
 
 @Module({
   imports: [
     BottleLabelModule,
     ClientLabelBottleModule,
-    HttpModule
+    HttpModule,
+    PaginationModule
   ],
   controllers: [
-    ClientBottleController,
+    ClientBottleController
   ],
   providers: [
     ClientBottleService,

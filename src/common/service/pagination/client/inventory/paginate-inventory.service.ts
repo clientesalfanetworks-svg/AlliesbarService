@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PaginatedResponse } from '../../interfaces/pagination-service';
-import { PaginationService } from '../pagination.service';
+import { PaginatedResponse } from '../../../interfaces/pagination-service';
+import { PaginationService } from '../../pagination.service';
 import { FilterInventoryDto } from 'src/inventory/dto/filter-inventory.dto';
 
 /**

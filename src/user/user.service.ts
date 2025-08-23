@@ -162,30 +162,76 @@ export class UsersService {
       const updateData: any = {};
 
       // Extraer webAuthnCredential del DTO para manejo separado
-      const { webAuthnCredential, ...userData } = updateUserDto;
+      const { webAuthnCredential, id_role, ...userData } = updateUserDto;
 
-      // Procesar solo los campos que existen en el DTO
+      // Procesar solo los campos que existen en el DTO (excepto id_role que se maneja por separado)
       for (const [key, value] of Object.entries(userData)) {
         if (value !== undefined) {
-          // Manejar campo id_type_user específicamente
-          if (key === 'id_type_user') {
-            updateData[key] = parseInt(value);
-          } else if (key === 'password') {
+          if (key === 'password') {
             // Hash de la contraseña si se proporciona
-            updateData[key] = await bcrypt.hash(value, 10);
+            updateData[key] = await bcrypt.hash(value as string, 10);
           } else {
             updateData[key] = value;
           }
         }
       }
 
-      // 2. Actualizar el usuario con solo los campos proporcionados
+      // 2. Si se proporciona id_role, manejar la actualización de roles
+      if (id_role !== undefined) {
+        // Verificar que el rol existe
+        const roleExists = await tenantDb.role.findFirst({
+          where: { id: id_role }
+        });
+
+        if (!roleExists) {
+          throw new NotFoundException(`Not found role with ID: ${id_role}`);
+        }
+
+        const existRoleUser = await tenantDb.userRole.findFirst({
+          where: {
+            roleId: id_role,
+            userId: id
+          }
+        })
+
+        // Desactivar todos los roles actuales del usuario
+        // await tenantDb.userRole.updateMany({
+        //   where: {
+        //     userId: id,
+        //     isActive: true
+        //   },
+        //   data: {
+        //     isActive: false,
+        //   }
+        // });
+
+        if (!existRoleUser) {
+          // Crear la nueva asignación de rol
+          updateData.userRoles = {
+            create: {
+              roleId: id_role,
+              assignedBy: 1, // System user o el ID del usuario que asigna
+              assignedAt: new Date(),
+              isActive: true
+            }
+          };
+        }
+
+      }
+
+      // 3. Actualizar el usuario con solo los campos proporcionados
       const updatedUser = await tenantDb.user.update({
         where: { id },
-        data: updateData
+        data: updateData,
+        include: {
+          userRoles: {
+            where: { isActive: true },
+            include: { role: true }
+          }
+        }
       });
 
-      // 3. Si se proporcionan datos biométricos, actualizar/crear la credencial WebAuthn
+      // 4. Si se proporcionan datos biométricos, actualizar/crear la credencial WebAuthn
       if (webAuthnCredential && updateUserDto.byometric_key) {
         // Buscar si ya existe una credencial para este usuario
         const existingCredentials = await tenantDb.webAuthnCredential.findMany({
@@ -238,7 +284,6 @@ export class UsersService {
       };
     }
   }
-
   async delete(id: number, clientId: number): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);

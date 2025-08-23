@@ -25,6 +25,9 @@ interface PermissionComparison {
 
 @Injectable()
 export class PermissionsService implements OnModuleInit {
+  // export class PermissionsService  {
+
+
   private readonly logger = new Logger(PermissionsService.name);
 
   constructor(
@@ -43,15 +46,15 @@ export class PermissionsService implements OnModuleInit {
       const decoratorPermissions = await this.scanControllersForPermissions();
 
       const clientPermissions = decoratorPermissions.filter((p) => !p.isSuper);
-      const superPermissions = decoratorPermissions.filter((p) => p.isSuper);
+      // const superPermissions = decoratorPermissions.filter((p) => p.isSuper);
       // Sincronizar permisos super
-      await this.syncSuperPermissions(superPermissions);
+      // await this.syncSuperPermissions(superPermissions);
 
       // Sincronizar permisos de clientes
       await this.syncClientPermissions(clientPermissions);
-      await this.ensureDefaultRoles(); //-> BORRAR!!! ESTO ES SOLO PARA CUANDO NO HAY ROLES SE CREA UNO POR DEFECTO CON TODOS LOS PERMISOS
+      // await this.ensureDefaultRoles(); //-> BORRAR!!! ESTO ES SOLO PARA CUANDO NO HAY ROLES SE CREA UNO POR DEFECTO CON TODOS LOS PERMISOS
     } catch (error) {
-      this.logger.error('❌ Error during permissions validation:', error);
+      this.logger.error('Error during permissions validation:', error);
       throw error;
     }
   }
@@ -93,7 +96,7 @@ export class PermissionsService implements OnModuleInit {
         );
       } catch (clientError) {
         this.logger.error(
-          `❌ Error synchronizing permissions for client ${clientId}:`,
+          `Error synchronizing permissions for client ${clientId}:`,
           clientError,
         );
         // Continuar con otros clientes en caso de error
@@ -228,14 +231,18 @@ export class PermissionsService implements OnModuleInit {
     try {
       // Crear nuevos permisos
       for (const permission of diff.toCreate) {
-        await dbConnection.permission.create({
-          data: {
-            resource: permission.resource,
-            action: permission.action,
-            description: `Permission of  ${permission.action}  ${permission.resource}`,
-            isActive: true,
-          },
-        });
+        try {
+          await dbConnection.permission.create({
+            data: {
+              resource: permission.resource,
+              action: permission.action,
+              description: `Permission of  ${permission.action}  ${permission.resource}`,
+              isActive: true,
+            },
+          });
+        } catch (error) {
+          continue;
+        }
       }
 
       // Reactivar permisos existentes

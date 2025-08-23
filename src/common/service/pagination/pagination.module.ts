@@ -4,6 +4,7 @@ import { PaginationInventoryService } from './client/inventory/paginate-inventor
 import { PaginationPqrService } from './pqr/paginate-pqr.service';
 import { PaginationClientBottleService } from './client/bottle/paginate-client-bottle.service';
 import { QrcodeService } from '../qrcode.service';
+import { PaginationBottleService } from './bottle/paginate-bottle.service';
 @Module({
     providers: [
         PaginationService,
@@ -11,12 +12,14 @@ import { QrcodeService } from '../qrcode.service';
         PaginationPqrService,
         PaginationClientBottleService,
         QrcodeService,
+        PaginationBottleService
     ],
     exports: [
         PaginationService,
         PaginationInventoryService,
         PaginationPqrService,
         PaginationClientBottleService,
+        PaginationBottleService
     ],
 })
 export class PaginationModule { }

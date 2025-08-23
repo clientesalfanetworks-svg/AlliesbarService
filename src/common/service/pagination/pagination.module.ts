@@ -7,21 +7,22 @@ import { PaginationClientBottleService } from './client/bottle/paginate-client-b
 import { QrcodeService } from '../qrcode.service';
 import { PaginationBottleService } from './bottle/paginate-bottle.service';
 @Module({
-
     providers: [
         PaginationService,
         PaginationInventoryService,
         PaginationPqrService,
         PaginationClientBottleService,
         QrcodeService,
-        PaginationBottleService
+        PaginationBottleService,
+        PaginationRoleService
     ],
     exports: [
         PaginationService,
         PaginationInventoryService,
         PaginationPqrService,
         PaginationClientBottleService,
-        PaginationBottleService
+        PaginationBottleService,
+        PaginationRoleService
     ],
 })
 export class PaginationModule { }

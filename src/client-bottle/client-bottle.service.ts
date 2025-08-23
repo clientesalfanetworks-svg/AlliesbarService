@@ -114,8 +114,6 @@ export class ClientBottleService {
    * Obtiene una botella específica de un cliente
    */
   async findOne(id: number, clientId: number): Promise<any> {
-    console.log("Id", id)
-    console.log("ClientId", clientId)
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 

@@ -37,7 +37,6 @@ export class AuthController {
   @ApiOperation({ summary: 'Validar token JWT' })
   @ApiBearerAuth()
   async validateToken(@Headers('authorization') authHeader: string) {
-    console.log("ENTRA AQUIIIIII")
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException('Token no proporcionado');
     }

@@ -28,7 +28,6 @@ export class TokenService {
       // 3. Verificar si el token pertenece a un superadmin o usuario normal
       if (isSuperAdmin) {
         const isValid = await this.validateSuperAdminToken(userId, email);
-        console.log("SuperAdmin token valid:", isValid);
         return isValid;
       } else {
         const rolesIds = roles.map(role => role.id);

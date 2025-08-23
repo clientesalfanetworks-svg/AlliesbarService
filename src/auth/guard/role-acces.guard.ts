@@ -40,7 +40,6 @@ export class RoleAccessGuard implements CanActivate {
       (role) => role.permissions || [],
     );
 
-    console.log('User permissions:', userPermissions);
 
     // Verificar si el usuario tiene alguno de los permisos requeridos
     const hasRequiredPermission = requiredPolicies.some((policy) =>

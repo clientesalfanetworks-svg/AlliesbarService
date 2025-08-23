@@ -7,6 +7,7 @@ import { promisify } from 'util';
 import { writeFile, unlink } from 'fs/promises';
 import { join } from 'path';
 import { Status } from 'src/user/dto/create-user.dto';
+import { PermissionsService } from '../auth/permisssions.service';
 
 const execAsync = promisify(exec);
 
@@ -18,6 +19,7 @@ export class DatabaseService {
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
     private usersService: UsersService,
+    private permissionsService: PermissionsService
   ) { }
 
   /**
@@ -43,13 +45,7 @@ export class DatabaseService {
       this.logger.log(`Creando base de datos ${dbName} para cliente ${client.name}`);
 
       // 3. Crear la base de datos y usuario usando MySQL
-      const createDbCommand = `
-        mysql -u${process.env.DB_ROOT_USER} -p${process.env.DB_ROOT_PASSWORD} -e "
-        CREATE DATABASE IF NOT EXISTS ${dbName};
-        CREATE USER IF NOT EXISTS '${dbUser}'@'localhost' IDENTIFIED BY '${dbPassword}';
-        GRANT ALL PRIVILEGES ON ${dbName}.* TO '${dbUser}'@'localhost';
-        FLUSH PRIVILEGES;"
-      `;
+      const createDbCommand = `mysql -u${process.env.DB_ROOT_USER} -p${process.env.DB_ROOT_PASSWORD} -h localhost -e "CREATE DATABASE IF NOT EXISTS \`${dbName}\`; DROP USER IF EXISTS '${dbUser}'@'localhost'; CREATE USER '${dbUser}'@'localhost' IDENTIFIED  BY '${dbPassword}'; GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${dbUser}'@'localhost'; FLUSH PRIVILEGES;"`;
 
       await execAsync(createDbCommand);
 
@@ -91,13 +87,38 @@ export class DatabaseService {
 
         // 8. Crear tipo de usuario ADMIN en la base de datos del cliente
         const tenantDb = await this.tenantPrisma.getTenantConnection(connectionUrl, clientId);
-       
+
+
+        // Trigger permission sync for this specific client
+        await this.permissionsService.createPermissionsToDbClient(clientId);
+
+        // 8.2. Now get all permissions that were just created
+        const allPermissions = await tenantDb.permission.findMany({
+          where: { isActive: true },
+        });
+
+        // 8.3. Create administrator role with all permissions
+        const adminRole = await tenantDb.role.create({
+          data: {
+            name: 'administrator',
+            description: 'Full administrator access with all permissions',
+            scope: 'GLOBAL',
+            permissions: {
+              create: allPermissions.map((permission) => ({
+                permissionId: permission.id,
+                grantedAt: new Date(),
+                grantedBy: 1, // System user
+              })),
+            },
+          },
+        });
+
         // 9. Usar el servicio de usuarios para crear el usuario administrador
         const user = await this.usersService.create({
           name: client.name,
           lastName: 'Admin',
           email: client.email,
-          password: "root1234", // Contraseña predeterminada simple
+          password: "root1234",
           post: 'Administrador',
           status: Status.ACTIVE,
           employe_number: 'ADMIN-001',
@@ -106,7 +127,18 @@ export class DatabaseService {
           blood_type: 'No especificado',
           emergency_number: 'No especificado',
           client_id: clientId,
+          id_role: adminRole.id, // Assign the administrator role
         }, clientId);
+
+        //8.3 crear estacion Main Store
+        await tenantDb.typeStation.create({
+          data: {
+            type: "Main Store",
+            shedule: "Monday to Friday, 9 AM to 5 PM",
+            id_user: user.id,
+            days_attention: "Monday, Tuesday, Wednesday, Thursday, Friday"
+          }
+        })
 
         //8.1 crear estacion Main Store
         await tenantDb.typeStation.create({

@@ -38,7 +38,6 @@ export class InventoryLabelController {
     @Req() req: any,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<any> {
-    console.log('Fetching inventory label with ID:', req.user.clientId);
     const clientId = req.user.clientId;
     const response = await this.inventoryLabelService.findOne(id, clientId);
     if (response.status === 404) {

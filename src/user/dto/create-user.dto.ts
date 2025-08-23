@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 export enum Status {
     ACTIVE = 'ACTIVE',
     SUSPENDED = 'SUSPENDED',
@@ -66,7 +66,13 @@ export class CreateUserDto {
     @IsString()
     emergency_number?: string;
 
- 
+
+    @ApiProperty({ example: 2 })
+    @IsNumber()
+    @Min(1)
+    id_role: number;
+
+
     @ApiProperty({ example: 'password123' })
     @IsNotEmpty()
     @IsString()

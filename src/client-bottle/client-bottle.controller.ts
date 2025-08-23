@@ -138,7 +138,6 @@ export class ClientBottleController {
     action: ACTIONS.READ,
   })
   async findOne(@Param('id') id: string, @Request() req) {
-    console.log("Entra aqui++++++", id)
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
 

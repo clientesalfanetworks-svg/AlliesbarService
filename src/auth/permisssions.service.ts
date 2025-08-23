@@ -32,7 +32,7 @@ export class PermissionsService implements OnModuleInit {
     private reflector: Reflector,
     private discoveryService: DiscoveryService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   onModuleInit() {
     this.validatePermissionsConsistency();
@@ -56,6 +56,56 @@ export class PermissionsService implements OnModuleInit {
     }
   }
 
+  async createPermissionsToDbClient(clientId: number) {
+    const decoratorPermissions = await this.scanControllersForPermissions();
+
+    const clientPermissions = decoratorPermissions.filter((p) => !p.isSuper);
+
+    // Sincronizar permisos de clientes
+    await this.createClientPermissions(clientPermissions, clientId);
+  }
+
+  async createClientPermissions(codePermissions: Policy[], clientId: number) {
+    try {
+
+
+      try {
+        const tenantDB = await this.tenantPrisma.getClientDbConnection(
+          clientId
+        );
+
+        // Obtener permisos actuales del tenant
+        const dbPermissions = await tenantDB.permission.findMany({
+          select: { id: true, resource: true, action: true, isActive: true },
+        });
+
+        // Calcular diferencias
+        const diff = this.calculatePermissionsDiff(
+          codePermissions,
+          dbPermissions as PermissionComparison[],
+        );
+
+        // Aplicar cambios
+        await this.applyPermissionChanges(
+          diff,
+          tenantDB,
+          `client-${clientId}`,
+        );
+      } catch (clientError) {
+        this.logger.error(
+          `❌ Error synchronizing permissions for client ${clientId}:`,
+          clientError,
+        );
+        // Continuar con otros clientes en caso de error
+      }
+    } catch (error) {
+      this.logger.error('❌ Error synchronizing client permissions:', error);
+      throw error;
+    }
+  }
+
+
+
   private async syncSuperPermissions(codePermissions: Policy[]) {
     try {
       // Obtener permisos actuales de la BD
@@ -77,7 +127,7 @@ export class PermissionsService implements OnModuleInit {
     }
   }
 
-  private async syncClientPermissions(codePermissions: Policy[]) {
+  async syncClientPermissions(codePermissions: Policy[]) {
     try {
       const clients = await this.prisma.client.findMany({
         select: { id: true },
@@ -453,6 +503,7 @@ export class PermissionsService implements OnModuleInit {
       this.logger.error('❌ Error ensuring clients default roles:', error);
     }
   }
+
 
   // 4. Crear rol por defecto para un cliente específico
   private async ensureClientDefaultRole(clientId: number) {

@@ -1,4 +1,4 @@
-import { IsEmail, IsString, IsOptional, IsEnum, IsNumber } from 'class-validator';
+import { IsEmail, IsString, IsOptional, IsEnum, IsNumber, Min } from 'class-validator';
 import { Status } from './create-user.dto';
 
 export class UpdateUserDto {
@@ -47,8 +47,9 @@ export class UpdateUserDto {
   emergency_number?: string;
 
   @IsOptional()
-  @IsString()
-  id_type_user?: string;
+  @IsNumber()
+  @Min(0)
+  id_role?: number
 
   @IsOptional()
   @IsString()

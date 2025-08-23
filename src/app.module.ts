@@ -23,6 +23,8 @@ import { WebAuthnCredentialModule } from './web-authn-credential/web-authn-crede
 import { NotificationClientModule } from './notification-client/notification-client.module';
 import { ClientLabelBottleModule } from './client-label-bottle/client-label-bottle.module';
 import { ImagesModule } from './images/images.module';
+import { RolesModule } from './roles/roles.module';
+import { CustomersModule } from './customers/customers.module';
 import { PqrModule } from './pqr/pqr.module';
 
 @Module({
@@ -48,11 +50,16 @@ import { PqrModule } from './pqr/pqr.module';
     NotificationClientModule,
     ClientLabelBottleModule,
     ImagesModule,
+    RolesModule,
+    CustomersModule,
     PqrModule,
   ],
-  providers: [QrcodeService, {
-    provide: APP_FILTER,
-    useClass: CriticalExceptionFilter,
-  }],
+  providers: [
+    QrcodeService,
+    {
+      provide: APP_FILTER,
+      useClass: CriticalExceptionFilter,
+    },
+  ],
 })
-export class AppModule { }
+export class AppModule {}

@@ -17,6 +17,15 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { CreateStationDto } from './dto/station.dto';
 import { UpdateStationDTO } from './dto/update-station.dto';
 import { UpdateSettingsBottleDto } from './dto/update-setting.dto';
+import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+
+const RESOURCE_KEY = 'station';
+enum ACTIONS {
+  CREATE = 'create',
+  READ = 'read',
+  UPDATE = 'update',
+  DELETE = 'delete',
+}
 
 @Controller('station')
 @UseGuards(JwtAuthGuard)
@@ -25,6 +34,10 @@ export class StationController {
   constructor(private readonly stationService: StationService) {}
 
   @Post()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.CREATE,
+  })
   async createStation(@Body() createStationDto: CreateStationDto, @Req() req) {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
@@ -37,6 +50,10 @@ export class StationController {
   }
 
   @Get()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   async findAllStations(@Req() req) {
     const clientId = req.user.clientId;
     const response = await this.stationService.findAllStations(clientId);
@@ -47,6 +64,10 @@ export class StationController {
   }
 
   @Get(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   async findOneStation(@Req() req, @Param('id', ParseIntPipe) id: number) {
     const clientId = req.user.clientId;
     const response = await this.stationService.findOneStation(id, clientId);
@@ -57,6 +78,10 @@ export class StationController {
   }
 
   @Get('settings/:id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   async findSettingsBottleByStation(
     @Req() req,
     @Param('id', ParseIntPipe) id: number,
@@ -67,6 +92,10 @@ export class StationController {
   }
 
   @Patch('settings/:id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+  })
   async updateSettingsBottle(
     @Req() req,
     @Param('id', ParseIntPipe) id: number,
@@ -82,6 +111,10 @@ export class StationController {
   }
 
   @Patch(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+  })
   async updateStation(
     @Body() updateStationDto: UpdateStationDTO,
     @Req() req,
@@ -102,6 +135,10 @@ export class StationController {
   }
 
   @Delete(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.DELETE,
+  })
   async deleteStation(@Req() req, @Param('id', ParseIntPipe) id: number) {
     const clientId = req.user.clientId;
     const response = await this.stationService.deleteStation(id, clientId);

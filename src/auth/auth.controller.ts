@@ -4,7 +4,7 @@ import { LoginDto, LoginSuperDto } from './dto/create-auth.dto';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { TokenService } from './token/token.service';
 import { WebAuthnService } from 'src/web-authn-credential/service/webathn.service';
-import { JwtAuthGuard } from './guard/wt-auth.guard'; 
+import { JwtAuthGuard } from './guard/wt-auth.guard';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -13,7 +13,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly tokenService: TokenService,
     private readonly webAuthnService: WebAuthnService,
-  ) {}
+  ) { }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -57,7 +57,7 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Verificar y autenticar con llave de seguridad' })
   verifyKeyLogin(@Body() data: {
-    challengeId: string, 
+    challengeId: string,
     credentialId: string,
     authenticatorData: string,
     signature: string,
@@ -76,7 +76,7 @@ export class AuthController {
   async startWebAuthnRegistration(@Request() req) {
     return this.webAuthnService.startRegistration(req.user.sub, req.user.clientId);
   }
-  
+
   @Post('webauthn/complete-registration')
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -89,7 +89,7 @@ export class AuthController {
   ) {
     return this.webAuthnService.completeRegistration(data, req.user.clientId);
   }
-  
+
   @Post('webauthn/register')
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -106,7 +106,7 @@ export class AuthController {
       req.user.clientId
     );
   }
-  
+
   @Get('webauthn/credentials')
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -116,7 +116,7 @@ export class AuthController {
   async getUserCredentials(@Request() req) {
     return this.webAuthnService.getUserCredentials(req.user.sub, req.user.clientId);
   }
-  
+
   @Delete('webauthn/credentials/:id')
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -126,8 +126,8 @@ export class AuthController {
   @ApiResponse({ status: HttpStatus.OK, description: 'Credencial eliminada exitosamente' })
   async deleteCredential(@Param('id') id: string, @Request() req) {
     return this.webAuthnService.deleteCredential(
-      parseInt(id), 
-      req.user.sub, 
+      parseInt(id),
+      req.user.sub,
       req.user.clientId
     );
   }

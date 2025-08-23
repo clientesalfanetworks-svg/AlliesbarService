@@ -25,6 +25,7 @@ export class StationService {
             select: {
               inventories: {
                 where: {
+
                   OR: [
                     {
                       status: 'CHECK_OUT',

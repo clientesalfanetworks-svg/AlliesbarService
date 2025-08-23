@@ -88,7 +88,7 @@ export class ClientBottleService {
 
       const bottlesFilled = await Promise.all(bottles.map(async (bottle) => {
         const counter = await tenantDb.count.findFirst({
-          where: { id_bottle: bottle.id},
+          where: { id_bottle: bottle.id },
         });
         return {
           ...bottle,

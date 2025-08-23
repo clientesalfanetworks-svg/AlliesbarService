@@ -334,7 +334,7 @@ export class WebAuthnService {
             },
             include: { 
               user: { 
-                include: { typeUser: true } 
+                include: { userRoles: true } 
               }
             }
           });
@@ -343,7 +343,7 @@ export class WebAuthnService {
           if (!credential) {
             const userWithBioKey = await tenantDb.user.findFirst({
               where: { byometric_key: credId },
-              include: { typeUser: true }
+              include: { userRoles: true }
             });
 
             if (userWithBioKey) {
@@ -354,7 +354,7 @@ export class WebAuthnService {
                 where: { id_user: userWithBioKey.id },
                 include: {
                   user: {
-                    include: { typeUser: true }
+                    include: { userRoles: true }
                   }
                 }
               });
@@ -379,7 +379,7 @@ export class WebAuthnService {
                   },
                   include: {
                     user: {
-                      include: { typeUser: true }
+                      include: { userRoles: true }
                     }
                   }
                 });

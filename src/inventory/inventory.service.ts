@@ -91,14 +91,14 @@ export class InventoryService {
             id_station,
             barcode: tempBarcode, // skip unique constraint for now
             QRCode: tempQRCode, // skip unique constraint for now
-            cost: data.cost || bottleExists.cost,
+            cost: data.cost ?? bottleExists.cost ?? 0,
             status: ActionType.NEW,
-            sale_price: sale_price || bottleExists.retailPrice,
-            remainingML: bottleExists.milliliters,
+            sale_price: sale_price ?? bottleExists.retailPrice ?? 0,
+            remainingML: bottleExists.milliliters ?? 0,
             photo: '',
             reading_type,
             lastUseML: 0,
-            current_cost: bottleExists.cost,
+            current_cost: bottleExists.cost ?? 0,
             discharge_date: new Date(),
             discharge_time: new Date().toISOString().split('T')[1].slice(0, 5), // format HH:mm
           },
@@ -120,7 +120,7 @@ export class InventoryService {
           action_type: ActionType.NEW,
           id_station,
           reading_type,
-          new_ml: bottleExists.milliliters,
+          new_ml: bottleExists.milliliters ?? 0,
           previous_ml: 0,
         };
 
@@ -214,9 +214,9 @@ export class InventoryService {
       }
 
       // calculate the cost and profit analysis
-      const originalCost = inventoryExists.cost || inventoryExists.bottle.cost; // original cost per bottle
+      const originalCost = inventoryExists.cost ?? inventoryExists.bottle.cost; // original cost per bottle
 
-      const originalCapacity = inventoryExists.bottle.milliliters; // full capacity of the bottle in ML
+      const originalCapacity = inventoryExists.bottle.milliliters ?? 0; // full capacity of the bottle in ML with default value
 
       const totalConsumedML = originalCapacity - remainingML;
 

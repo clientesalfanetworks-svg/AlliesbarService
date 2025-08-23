@@ -84,21 +84,21 @@ model Permission {
 model Bottle {
   id              Int            @id @default(autoincrement())
   name            String
-  type            TypeBottle
-  category        CategoryBottle
-  brand           String
-  color           Color
-  milliliters     Float
-  height          Int
-  countryOfOrigin String
-  manufacture     String
-  barcode         String         @unique
+  type            TypeBottle?
+  category        CategoryBottle?
+  brand           String?
+  color           Color?
+  milliliters     Float?
+  height          Int?
+  countryOfOrigin String?
+  manufacture     String?
+  barcode         String?         @unique
   QRCode          String         @unique
-  productionDate  DateTime       @db.Date
-  photo           String
-  cost            Int
-  container       String
-  retailPrice     Int
+  productionDate  DateTime?       @db.Date
+  photo           String?
+  cost            Int?
+  container       String?
+  retailPrice     Int?
   cretedAt        DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   id_super        Int

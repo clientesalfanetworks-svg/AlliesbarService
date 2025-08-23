@@ -1,33 +1,25 @@
-import {
-  Controller,
-  Get,
-  NotFoundException,
-  Param,
-  ParseIntPipe,
-  Query,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseIntPipe, Req, UseGuards } from '@nestjs/common';
 import { InventoryLabelService } from './inventory-label.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth} from '@nestjs/swagger';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
 
-const RESOURCE_KEY: string = 'inventory';
+const RESOURCE_KEY = 'inventory';
 enum ACTIONS {
   CREATE = 'create',
   READ = 'read',
-  CHECKIN = 'checkin',
-  BROKEN = 'broken',
-  CHECKOUT = 'checkout',
-  COURTESY = 'courtesy',
+  UPDATE = 'update',
+  DELETE = 'delete',
 }
 
 @Controller('inventory-label')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class InventoryLabelController {
-  constructor(private readonly inventoryLabelService: InventoryLabelService) {}
+
+      constructor(
+            private readonly inventoryLabelService: InventoryLabelService,
+      ) { }
 
   @Get()
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })

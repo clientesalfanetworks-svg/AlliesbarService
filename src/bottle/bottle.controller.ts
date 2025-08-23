@@ -22,7 +22,7 @@ import { BottleService } from './bottle.service';
 import { CreateBottleDto } from './dto/create-bottle.dto';
 import { UpdateBottleDto } from './dto/update-bottle.dto';
 import { SuperAdminGuard } from 'src/auth/guard/super-admin.guard';
-import { ApiBearerAuth, ApiBody, ApiConsumes } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { DateValidationPipe } from 'src/common/pipe/date-validation/date-validation.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { createBottleSchema } from './contants';
@@ -38,15 +38,18 @@ enum ACTIONS {
   UPDATE = 'update',
   DELETE = 'delete',
 }
+import { BottleImportService } from './service/import.service';
 
 @Controller('bottle')
 @UseGuards(SuperAdminGuard)
 @ApiBearerAuth()
 export class BottleController {
   constructor(
-    private readonly bottleService: BottleService,
+
+    private readonly bottleService: BottleService, 
     private readonly imagesService: ImagesService,
-  ) {}
+    private readonly bottleImportService: BottleImportService
+  ) { }
 
   @Post()
   @ApiConsumes('multipart/form-data')
@@ -209,5 +212,104 @@ export class BottleController {
   })
   remove(@Param('id') id: string) {
     return this.bottleService.remove(+id);
+  }
+
+  @Post('import-csv')
+  @ApiOperation({ summary: 'Importar botellas desde archivo CSV' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Archivo CSV con información de botellas',
+        },
+      },
+      required: ['file']
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'CSV importado exitosamente',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+        total: { type: 'number' },
+        imported: { type: 'number' },
+        skipped: { type: 'number' },
+        errors: { 
+          type: 'array',
+          items: { type: 'string' }
+        },
+        importedBottles: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'number' },
+              name: { type: 'string' },
+              barcode: { type: 'string' },
+            }
+          }
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 409, description: 'Todas las botellas ya existen en la base de datos' })
+  @ApiResponse({ status: 400, description: 'Error en formato o contenido del archivo' })
+  @UseInterceptors(FileInterceptor('file', {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB max
+    },
+    fileFilter: (req, file, cb) => {
+      // Validar que sea un archivo CSV
+      if (!file.originalname.match(/\.(csv)$/)) {
+        return cb(new BadRequestException('Solo se permiten archivos CSV'), false);
+      }
+      cb(null, true);
+    },
+  }))
+  async importCsv(
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req
+  ) {
+    if (!file) {
+      throw new BadRequestException('No se ha proporcionado ningún archivo CSV');
+    }
+
+    try {
+      const superAdminId = req.user.sub; // ID del super admin desde JWT
+      const result = await this.bottleImportService.importBottlesFromCsv(file, superAdminId);
+      
+      // Si no se importó ninguna botella y hay errores, considerar como conflicto
+      if (result.imported === 0 && result.skipped > 0) {
+        throw new ConflictException({
+          success: false,
+          message: `Ninguna botella pudo ser importada. ${result.skipped} botellas ya existen en la base de datos.`,
+          ...result
+        });
+      }
+      
+      return result;
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        throw error; // Ya formateado correctamente
+      }
+      
+      if (error.success === false) {
+        // Otros errores formateados del servicio
+        throw new BadRequestException(error);
+      }
+      
+      throw new BadRequestException({
+        success: false,
+        message: `Error procesando el archivo CSV: ${error.message}`,
+        error: error.message
+      });
+    }
   }
 }

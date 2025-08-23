@@ -1,5 +1,18 @@
 
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Request, Query,
+  BadRequestException,
+  NotFoundException,
+  ValidationPipe
+} from '@nestjs/common';
 import { ClientBottleService } from './client-bottle.service';
 import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
 import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
@@ -7,7 +20,6 @@ import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/role.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { BottleSyncService } from './sync/bottle-sync.service';
-import { ApiBearerAuth } from '@nestjs/swagger';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
 
 const RESOURCE_KEY = 'bottle';
@@ -18,8 +30,11 @@ enum ACTIONS {
   DELETE = 'delete',
   SYNC = 'synchronize',
 }
+import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { FinderClientBottleService } from './service/finder.service';
 import { LookupUpcDto } from './dto/lookup-upc.dto';
+import { PaginatedClientBottleQueryDto } from 'src/client-bottle/dto/filter-client-bottle.dto';
+import { FilterClientBottleDto } from 'src/client-bottle/dto/filter-client-bottle.dto';
 
 @Controller('client-bottle')
 @UseGuards(JwtAuthGuard)
@@ -79,6 +94,44 @@ export class ClientBottleController {
     });
   }
 
+  @Get('paginated')
+  @ApiOperation({ summary: 'Obtener botellas del cliente (paginado y filtros)' })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description: 'Si es false devuelve todos los registros sin paginación (por defecto true)',
+  })
+  async findPaginated(
+    @Request() req,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    queryParams: PaginatedClientBottleQueryDto,
+  ) {
+    const clientId = req.user.clientId;
+
+    const filters: FilterClientBottleDto = {
+      id: queryParams.id,
+      id_user: queryParams.id_user,
+      name: queryParams.name,
+      brand: queryParams.brand,
+      type: queryParams.type,
+      category: queryParams.category,
+      color: queryParams.color,
+      barcode: queryParams.barcode,
+      search: typeof queryParams.search === 'string' ? queryParams.search.trim() : queryParams.search,
+      activatePaginated: queryParams.activatePaginated,
+    };
+
+    // eliminar claves undefined
+    Object.keys(filters).forEach((k) => (filters as any)[k] === undefined && delete (filters as any)[k]);
+
+    const page = queryParams.page ?? 1;
+    const limit = queryParams.limit ?? 10;
+    const activatePaginated = queryParams.activatePaginated ?? true;
+
+    return this.finderService.findClientBottlesPaginated(clientId, page, limit, filters, activatePaginated);
+  }
+
   @Get(':id')
   @RequirePermissions({
     resource: RESOURCE_KEY,
@@ -98,7 +151,8 @@ export class ClientBottleController {
     resource: RESOURCE_KEY,
     action: ACTIONS.UPDATE,
   })
-  @Roles('ADMIN', 'MANAGER') // Solo admin o manager pueden actualizar
+  // @UseGuards(RolesGuard)
+  // @Roles('ADMIN', 'MANAGER','SUPER_ADMIN') // Solo admin o manager pueden actualizar
   async update(
     @Param('id') id: string,
     @Body() updateClientBottleDto: UpdateClientBottleDto,

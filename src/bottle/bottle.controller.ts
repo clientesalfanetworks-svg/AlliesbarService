@@ -1,9 +1,9 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, ConflictException, UsePipes, UploadedFile, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, UseInterceptors, BadRequestException, Res } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, ConflictException, UsePipes, UploadedFile, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, UseInterceptors, BadRequestException, Res, Query, ValidationPipe } from '@nestjs/common';
 import { BottleService } from './bottle.service';
 import { CreateBottleDto } from './dto/create-bottle.dto';
 import { UpdateBottleDto } from './dto/update-bottle.dto';
 import { SuperAdminGuard } from 'src/auth/guard/super-admin.guard';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DateValidationPipe } from 'src/common/pipe/date-validation/date-validation.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { createBottleSchema } from './contants';
@@ -11,15 +11,19 @@ import { plainToClass } from 'class-transformer';
 import { validate } from 'class-validator';
 import { ImagesService } from 'src/images/images.service';
 import { BottleImportService } from './service/import.service';
+import { BottleFinderService } from './service/finder.service';
+import { FilterBottleDto, PaginatedBottleQueryDto } from './dto/filter-bottle.dto';
 
 @Controller('bottle')
 @UseGuards(SuperAdminGuard)
 @ApiBearerAuth()
+@ApiTags('Bottles')
 export class BottleController {
   constructor(
     private readonly bottleService: BottleService, 
     private readonly imagesService: ImagesService,
-    private readonly bottleImportService: BottleImportService
+    private readonly bottleImportService: BottleImportService,
+    private readonly bottleFinderService: BottleFinderService
   ) { }
 
   @Post()
@@ -117,7 +121,32 @@ export class BottleController {
     return this.bottleService.findAll();
   }
 
+  @Get('paginated')
+  @ApiOperation({ summary: 'Get paginated bottles with filters' })
+  async findPaginated(
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    queryParams: PaginatedBottleQueryDto,
+  ) {
+    const filters: FilterBottleDto = {
+      id: queryParams.id,
+      id_super: queryParams.id_super,
+      brand: queryParams.brand,
+      type: queryParams.type,
+      category: queryParams.category,
+      color: queryParams.color,
+      search: typeof queryParams.search === 'string' ? queryParams.search.trim() : queryParams.search,
+      activatePaginated: queryParams.activatePaginated
+    };
 
+    // Remove undefined keys
+    Object.keys(filters).forEach((k) => filters[k] === undefined && delete filters[k]);
+
+    const page = queryParams.page ?? 1;
+    const limit = queryParams.limit ?? 10;
+    const activatePaginated = queryParams.activatePaginated ?? true;
+
+    return this.bottleFinderService.findBottlesPaginated(page, limit, filters, activatePaginated);
+  }
 
   @Get(':id')
   findOne(@Param('id') id: string) {

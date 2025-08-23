@@ -125,9 +125,9 @@ model BottleClient {
   height          Int?
   countryOfOrigin String?
   manufacture     String?
-  barcode         String?                @unique
+  barcode         String?               @unique
   QRCode          String                @unique
-  productionDate  DateTime?              @db.Date
+  productionDate  DateTime?             @db.Date
   photo           String?
   cost            Int?
   container       String?
@@ -217,7 +217,7 @@ model TypeStation {
 
 model BottleConfigStation {
   id               Int          @id @default(autoincrement())
-  min_stock        Int          @default(5)
+  min_stock        Int          @default(0)
   id_bottle_client Int
   bottleClient     BottleClient @relation(fields: [id_bottle_client], references: [id])
   id_type_station  Int

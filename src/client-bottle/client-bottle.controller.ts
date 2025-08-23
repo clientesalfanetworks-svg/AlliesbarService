@@ -1,3 +1,4 @@
+
 import {
   Controller,
   Get,
@@ -19,6 +20,16 @@ import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/role.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { BottleSyncService } from './sync/bottle-sync.service';
+import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+
+const RESOURCE_KEY = 'bottle';
+enum ACTIONS {
+  CREATE = 'create',
+  READ = 'read',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  SYNC = 'synchronize',
+}
 import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { FinderClientBottleService } from './service/finder.service';
 import { LookupUpcDto } from './dto/lookup-upc.dto';
@@ -36,12 +47,23 @@ export class ClientBottleController {
   ) { }
 
   @Post()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.CREATE,
+  })
   @UseGuards(RolesGuard)
-  async create(@Body() createClientBottleDto: CreateClientBottleDto, @Request() req) {
+  async create(
+    @Body() createClientBottleDto: CreateClientBottleDto,
+    @Request() req,
+  ) {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
     // Crear botella usando el clientId del token
-    return await this.clientBottleService.create(createClientBottleDto, clientId, userId);
+    return await this.clientBottleService.create(
+      createClientBottleDto,
+      clientId,
+      userId,
+    );
   }
 
   @Post('lookup-upc')
@@ -56,6 +78,10 @@ export class ClientBottleController {
   }
 
   @Get()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   async findAll(@Request() req, @Query() query) {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
@@ -64,10 +90,10 @@ export class ClientBottleController {
     return await this.clientBottleService.findAll(clientId, {
       skip: skip ? parseInt(skip) : undefined,
       take: take ? parseInt(take) : undefined,
-      filter: filter ? JSON.parse(filter) : {}
+      filter: filter ? JSON.parse(filter) : {},
     });
   }
-  
+
   @Get('paginated')
   @ApiOperation({ summary: 'Obtener botellas del cliente (paginado y filtros)' })
   @ApiQuery({
@@ -107,6 +133,10 @@ export class ClientBottleController {
   }
 
   @Get(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   async findOne(@Param('id') id: string, @Request() req) {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
@@ -115,21 +145,34 @@ export class ClientBottleController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+  })
   // @UseGuards(RolesGuard)
   // @Roles('ADMIN', 'MANAGER','SUPER_ADMIN') // Solo admin o manager pueden actualizar
   async update(
     @Param('id') id: string,
     @Body() updateClientBottleDto: UpdateClientBottleDto,
-    @Request() req
+    @Request() req,
   ) {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
 
-    return await this.clientBottleService.update(+id, updateClientBottleDto, clientId);
+    return await this.clientBottleService.update(
+      +id,
+      updateClientBottleDto,
+      clientId,
+    );
   }
 
   @Delete(':id')
   @UseGuards(RolesGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.DELETE,
+  })
   @Roles('ADMIN', 'MANAGER') // Solo admin o manager pueden eliminar
   async remove(@Param('id') id: string, @Request() req) {
     // Extraer clientId del token JWT
@@ -139,11 +182,22 @@ export class ClientBottleController {
   }
 
   @Post('sync')
-  async syncBottles(@Request() req, @Body() options: { onlyActive?: boolean; selectedIds?: number[] }) {
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.SYNC,
+  })
+  async syncBottles(
+    @Request() req,
+    @Body() options: { onlyActive?: boolean; selectedIds?: number[] },
+  ) {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
     const userId = req.user.userId;
 
-    return await this.bottleSyncService.syncBottlesToClient(clientId, userId, options);
+    return await this.bottleSyncService.syncBottlesToClient(
+      clientId,
+      userId,
+      options,
+    );
   }
 }

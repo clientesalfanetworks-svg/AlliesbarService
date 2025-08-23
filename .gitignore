@@ -5,6 +5,8 @@
 /build
 /prisma/node_modules/
 
+/scripts/
+
 # Logs
 logs
 *.log

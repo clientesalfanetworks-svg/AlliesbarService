@@ -7,6 +7,16 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/role.guard';
 import { PaginatedPqrQueryDto } from './dto/filter-pqr.dto';
+import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+
+
+const RESOURCE_KEY: string = 'pqr';
+enum ACTIONS {
+  CREATE = 'create',
+  READ = 'read',
+  UPDATE = 'update',
+  DELETE = 'delete',
+}
 
 @Controller('pqr')
 export class PqrController {
@@ -14,6 +24,11 @@ export class PqrController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(SuperAdminGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.CREATE,
+  })
   @ApiBearerAuth()
   async create(@Body() createPqrDto: CreatePqrDto, @Req() req: any) {
     createPqrDto.id_client = req.user.clientId;
@@ -24,6 +39,11 @@ export class PqrController {
 
   @Get()
   @UseGuards(SuperAdminGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+    isSuper: true,
+  })
   @ApiBearerAuth()
   findAll() {
     return this.pqrService.findAll();
@@ -31,6 +51,11 @@ export class PqrController {
 
   @Get('paginate')
   @UseGuards(SuperAdminGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+    isSuper: true,
+  })
   @ApiBearerAuth()
   async paginate(@Query() query: PaginatedPqrQueryDto) {
     return this.pqrService.paginate(query);
@@ -39,6 +64,11 @@ export class PqrController {
 
   @Get(':id')
   @UseGuards(SuperAdminGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+    isSuper: true,
+  })
   @ApiBearerAuth()
   findOne(@Param('id') id: string) {
     return this.pqrService.findOne(+id);
@@ -46,6 +76,11 @@ export class PqrController {
 
   @Patch(':id')
   @UseGuards(SuperAdminGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+    isSuper: true,
+  })
   @ApiBearerAuth()
   update(@Param('id') id: string, @Body() updatePqrDto: UpdatePqrDto) {
     return this.pqrService.update(+id, updatePqrDto);
@@ -53,6 +88,11 @@ export class PqrController {
 
   @Delete(':id')
   @UseGuards(SuperAdminGuard)
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.DELETE,
+    isSuper: true,
+  })
   @ApiBearerAuth()
   remove(@Param('id') id: string) {
     return this.pqrService.remove(+id);

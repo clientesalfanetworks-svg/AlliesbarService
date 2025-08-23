@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from 'src/prisma/prisma.service'; 
-import { TenantPrismaService } from 'src/prisma/tenant-prisma.service'; 
+import { PrismaService } from 'src/prisma/prisma.service';
+import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
 
 @Injectable()
 export class TokenService {
@@ -11,7 +11,7 @@ export class TokenService {
     private jwtService: JwtService,
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
-  ) {}
+  ) { }
 
   /**
    * Valida un token JWT y devuelve la información del usuario si es válido
@@ -20,15 +20,18 @@ export class TokenService {
     try {
       // 1. Verificar la firma y decodificar el token
       const payload = this.jwtService.verify(token);
-      
+
       // 2. Extraer información relevante
-      const { sub: userId, email, clientId, role, isSuperAdmin } = payload;
-      
+      const { sub: userId, email, clientId, roles, isSuperAdmin } = payload;
+
+
       // 3. Verificar si el token pertenece a un superadmin o usuario normal
       if (isSuperAdmin) {
-        return await this.validateSuperAdminToken(userId, email);
+        const isValid = await this.validateSuperAdminToken(userId, email);
+        return isValid;
       } else {
-        return await this.validateClientUserToken(userId, email, clientId, role);
+        const rolesIds = roles.map(role => role.id);
+        return await this.validateClientUserToken(userId, email, clientId, rolesIds);
       }
     } catch (error) {
       this.logger.error(`Error al validar token: ${error.message}`);
@@ -36,10 +39,22 @@ export class TokenService {
     }
   }
 
+  async validatePayload(payload: any) {
+
+    const { sub: userId, email, clientId, roles, isSuperAdmin } = payload;
+
+    if (isSuperAdmin) {
+      return await this.validateSuperAdminToken(userId, email);
+    } else {
+      const rolesIds = roles.map(role => role.id);
+      return await this.validateClientUserToken(userId, email, clientId, rolesIds);
+    }
+  }
+
   /**
    * Valida un token de usuario cliente y verifica que el usuario aún existe y tiene los mismos permisos
    */
-  private async validateClientUserToken(userId: number, email: string, clientId: number, role: string) {
+  private async validateClientUserToken(userId: number, email: string, clientId: number, roles: number[]) {
     try {
       // 1. Verificar que el cliente existe y está activo
       const client = await this.prisma.client.findUnique({
@@ -54,14 +69,25 @@ export class TokenService {
 
       // 2. Conectar a la base de datos del cliente
       const tenantDb = await this.tenantPrisma.getTenantConnection(
-        client.url_db as string, 
+        client.url_db as string,
         client.id
       );
 
       // 3. Verificar que el usuario existe y tiene los mismos permisos
       const user = await tenantDb.user.findUnique({
         where: { id: userId },
-        include: { typeUser: true },
+        include: {
+          userRoles: {
+            select: {
+              role: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          }
+        },
       });
 
       if (!user || user.email !== email) {
@@ -70,20 +96,21 @@ export class TokenService {
       }
 
       // 4. Verificar que el rol sigue siendo el mismo
-      if (user.typeUser.type !== role) {
-        this.logger.warn(`Rol del usuario ${userId} ha cambiado de ${role} a ${user.typeUser.type}`);
+      if (!user.userRoles.some(userRole => roles.includes(userRole.role.id))) {
+        this.logger.warn(`Rol del usuario ${userId} ha cambiado de ${roles} a otro rol`);
         throw new UnauthorizedException('Los permisos del usuario han cambiado');
       }
 
       // 5. Token válido, devolver información del usuario
       return {
         isValid: true,
+
         user: {
           id: user.id,
           email: user.email,
           name: user.name,
           lastName: user.lastName,
-          role: user.typeUser.type,
+          role: user.userRoles.find(userRole => roles.includes(userRole.role.id))?.role.name,
         },
         client: {
           id: client.id,
@@ -118,7 +145,6 @@ export class TokenService {
           id: superAdmin.id,
           email: superAdmin.username,
           name: superAdmin.name,
-          role: 'SUPER_ADMIN',
           isSuperAdmin: true,
         }
       };

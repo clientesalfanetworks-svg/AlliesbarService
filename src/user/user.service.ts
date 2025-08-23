@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -28,6 +28,17 @@ export class UsersService {
       if (createUserDto.password) {
         hashedPassword = await bcrypt.hash(createUserDto.password, 10);
       }
+
+      const roleExist = await tenantDb.role.findFirst({
+        where: {
+          id: createUserDto.id_role
+        }
+      })
+
+      if (!roleExist) {
+        throw new NotFoundException(`Not found role with ID: ${createUserDto.id_role}`)
+      }
+
       const newUser = await tenantDb.user.create({
         data: {
           name: createUserDto.name,
@@ -41,11 +52,20 @@ export class UsersService {
           address: createUserDto.address || 'Sin dirección',
           blood_type: createUserDto.blood_type || 'No especificado',
           emergency_number: createUserDto.emergency_number || 'No especificado',
-          id_type_user: parseInt(createUserDto.id_type_user),
           password: hashedPassword,
           client_id: clientId,
+          userRoles: {
+            create: {
+              roleId: createUserDto.id_role,
+              assignedBy: 1, // System user o el ID del usuario que asigna
+              assignedAt: new Date(),
+              isActive: true
+            }
+          }
         },
       });
+
+      console.log("NewUser", newUser)
 
       this.logger.log(`Usuario creado en cliente ${clientId}: ${newUser.email}`);
       return newUser;
@@ -101,7 +121,6 @@ export class UsersService {
         where: { id },
         include: {
           WebAuthnCredential: true, // Incluir credenciales biométricas
-          typeUser: true, // Incluir el tipo de usuario
         },
       });
       if (!user) {
@@ -123,7 +142,6 @@ export class UsersService {
       return tenantDb.user.findMany({
         include: {
           WebAuthnCredential: true, // Incluir credenciales biométricas
-          typeUser: true,
         },
       });
     } catch (error) {

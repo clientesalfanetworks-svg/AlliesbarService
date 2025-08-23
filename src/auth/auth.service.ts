@@ -26,13 +26,13 @@ export class AuthService {
       // Primero necesitamos buscar en todas las bases de datos de clientes
       const allClients = await this.prisma.client.findMany({
         where: {
-          db_status: 'ACTIVE'
+          db_status: 'ACTIVE',
         },
         select: {
           id: true,
           name: true,
           url_db: true,
-        }
+        },
       });
 
       let foundUser: any = null;
@@ -51,19 +51,46 @@ export class AuthService {
           // Buscar usuario por email
           const user = await tenantDb.user.findUnique({
             where: { email: loginDto.email },
-            include: { typeUser: true },
+            include: {
+              userRoles: {
+                select: {
+                  role: {
+                    select: {
+                      id: true,
+                      name: true,
+                      permissions: {
+                        select: {
+                          permission: {
+                            select: {
+                              action: true,
+                              resource: true,
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
           });
-          
+
           if (user) {
             // Verificar la contraseña
-            if (user && 'password' in user && await bcrypt.compare(loginDto.password, user.password as string)) {
+            if (
+              user &&
+              'password' in user &&
+              (await bcrypt.compare(loginDto.password, user.password as string))
+            ) {
               foundUser = user;
               clientInfo = client;
               break;
             }
           }
         } catch (err) {
-          this.logger.warn(`Error buscando usuario en cliente ${client.id}: ${err.message}`);
+          this.logger.warn(
+            `Error buscando usuario en cliente ${client.id}: ${err.message}`,
+          );
           continue;
         }
       }
@@ -72,18 +99,32 @@ export class AuthService {
         throw new UnauthorizedException('Credenciales inválidas');
       }
 
+      // Formatear roles de manera compacta
+      const formattedRoles = foundUser.userRoles.map((userRole) => ({
+        id: userRole.role.id,
+        name: userRole.role.name,
+        permissions: userRole.role.permissions.map((rolePermission) => ({
+          action: rolePermission.permission.action,
+          resource: rolePermission.permission.resource,
+        })),
+      }));
+
       // 5. Generar token JWT
       const payload = {
         sub: foundUser.id,
         email: foundUser.email,
         name: `${foundUser.name} ${foundUser.lastName}`,
         byometric_key: foundUser.byometric_key, // Incluimos la llave biométrica si existe
-        role: foundUser.typeUser.type,
+        role: foundUser.userRoles,
         clientId: clientInfo.id,
         clientName: clientInfo.name,
+        roles: formattedRoles,
+        isSuperAdmin: false,
       };
 
-      this.logger.log(`Usuario ${foundUser.email} autenticado en cliente ${clientInfo.name}`);
+      this.logger.log(
+        `Usuario ${foundUser.email} autenticado en cliente ${clientInfo.name}`,
+      );
 
       return {
         access_token: this.jwtService.sign(payload),
@@ -92,7 +133,7 @@ export class AuthService {
           email: foundUser.email,
           name: foundUser.name,
           lastName: foundUser.lastName,
-          role: foundUser.typeUser.type,
+          roles: formattedRoles,
         },
         client: {
           id: clientInfo.id,
@@ -105,14 +146,14 @@ export class AuthService {
     }
   }
   /**
-    * Autenticación para super usuarios (administradores del sistema)
-    */
+   * Autenticación para super usuarios (administradores del sistema)
+   */
   async loginSuper(loginSuperDto: LoginSuperDto) {
     try {
       // Validar credenciales usando el servicio de super usuarios
       const superUser = await this.superUserService.validateSuperUser(
         loginSuperDto.email,
-        loginSuperDto.password
+        loginSuperDto.password,
       );
 
       if (!superUser) {
@@ -124,10 +165,8 @@ export class AuthService {
         sub: superUser.id,
         email: superUser.email_personal,
         name: superUser.name,
-        role: 'UNIVERSAL_SUPER_ADMIN', // Rol fijo para super usuarios
-        isSuperAdmin: true,  // Flag para identificar super usuarios
+        isSuperAdmin: true,
       };
-
 
       return {
         access_token: this.jwtService.sign(payload),
@@ -139,9 +178,10 @@ export class AuthService {
         },
       };
     } catch (error) {
-      this.logger.error(`Error de autenticación de super usuario: ${error.message}`);
+      this.logger.error(
+        `Error de autenticación de super usuario: ${error.message}`,
+      );
       throw error;
     }
   }
-
 }

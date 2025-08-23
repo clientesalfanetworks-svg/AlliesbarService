@@ -10,7 +10,7 @@ import { PaginatedPqrQueryDto } from './dto/filter-pqr.dto';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
 
 
-const RESOURCE_KEY: string = 'pqr';
+const RESOURCE_KEY: string = 'Registration request';
 enum ACTIONS {
   CREATE = 'create',
   READ = 'read',

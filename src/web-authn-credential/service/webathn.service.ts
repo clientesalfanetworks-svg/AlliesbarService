@@ -21,7 +21,7 @@ export class WebAuthnService {
    */
   async startRegistration(userId: number, clientId: number) {
     this.logger.log(`Iniciando registro de credencial para usuario ${userId} en cliente ${clientId}`);
-    
+
     try {
       // 1. Verificar que el usuario existe
       const client = await this.prisma.client.findUnique({
@@ -50,9 +50,9 @@ export class WebAuthnService {
         .replace(/\+/g, '-')
         .replace(/\//g, '_')
         .replace(/=/g, '');
-      
+
       const challengeId = crypto.randomBytes(16).toString('hex');
-      
+
       // 3. Guardar el challenge asociado al usuario
       this.challenges.set(challengeId, {
         challenge,
@@ -63,7 +63,7 @@ export class WebAuthnService {
       // 4. Generar opciones de registro
       const domainName = process.env.DOMAIN_NAME || 'allies-bar.com';
       const rpId = domainName.includes(':') ? 'localhost' : domainName;
-      
+
       const options = {
         challenge,
         rp: {
@@ -116,7 +116,7 @@ export class WebAuthnService {
     deviceInfo?: any
   }, clientId: number) {
     this.logger.log(`Completando registro para credencial: ${data.id.substring(0, 20)}...`);
-    
+
     try {
       // 1. Verificar que el challenge existe y es válido
       const challengeData = this.challenges.get(data.challengeId);
@@ -125,7 +125,7 @@ export class WebAuthnService {
       }
 
       const userId = challengeData.userId;
-      
+
       // 2. Obtener conexión a la base de datos del cliente
       const client = await this.prisma.client.findUnique({
         where: { id: clientId }
@@ -139,13 +139,13 @@ export class WebAuthnService {
         client.url_db as string,
         clientId
       );
-      
+
       // 3. Extraer información de la respuesta
-      const clientDataJSON = data.clientDataJSON || 
-                             (data.response?.clientDataJSON ? 
-                             Buffer.from(data.response.clientDataJSON).toString() : 
-                             '');
-                             
+      const clientDataJSON = data.clientDataJSON ||
+        (data.response?.clientDataJSON ?
+          Buffer.from(data.response.clientDataJSON).toString() :
+          '');
+
       let clientData: any;
       try {
         clientData = JSON.parse(clientDataJSON);
@@ -153,19 +153,19 @@ export class WebAuthnService {
         this.logger.error(`Error al parsear clientDataJSON: ${e.message}`);
         clientData = {}; // Fallback
       }
-      
+
       // 4. Detectar tipo de autenticador basado en la información disponible
       const isMobile = data.deviceInfo?.isMobile === true;
       const hasPlatformAuth = data.deviceInfo?.hasPlatformAuthenticator === true;
-      
+
       // Determinar authenticatorAttachment si no está presente en la respuesta
-      let authenticatorType = data.authenticatorAttachment || 
-                            (isMobile && hasPlatformAuth ? 'platform' : 
-                             data.deviceInfo?.authenticatorType || 'cross-platform');
-      
+      let authenticatorType = data.authenticatorAttachment ||
+        (isMobile && hasPlatformAuth ? 'platform' :
+          data.deviceInfo?.authenticatorType || 'cross-platform');
+
       // Determinar si es discoverable (resident key)
       const isDiscoverable = data.deviceInfo?.isDiscoverable === true;
-      
+
       // 5. Preparar los datos para guardar en la base de datos
       const publicKey = JSON.stringify({
         id: data.id,
@@ -173,11 +173,11 @@ export class WebAuthnService {
         response: data.response,
         type: data.type || 'public-key'
       });
-      
-      const deviceName = data.deviceName || 
-                       (isMobile ? 
-                        (authenticatorType === 'platform' ? 'Huella Digital (Móvil)' : 'Llave de Seguridad (Móvil)') : 
-                        (authenticatorType === 'platform' ? 'Biométrico (PC)' : 'Llave de Seguridad (PC)'));
+
+      const deviceName = data.deviceName ||
+        (isMobile ?
+          (authenticatorType === 'platform' ? 'Huella Digital (Móvil)' : 'Llave de Seguridad (Móvil)') :
+          (authenticatorType === 'platform' ? 'Biométrico (PC)' : 'Llave de Seguridad (PC)'));
 
       // 6. Verificar si ya existe una credencial con el mismo ID
       const existingCred = await tenantDb.webAuthnCredential.findFirst({
@@ -205,7 +205,7 @@ export class WebAuthnService {
             lastUsedAt: new Date()
           }
         });
-      } 
+      }
       // 7b. Si no existe, crear una nueva credencial
       else {
         this.logger.log(`Creando nueva credencial para usuario ${userId}`);
@@ -231,9 +231,9 @@ export class WebAuthnService {
 
       // 9. Limpiar el challenge usado
       this.challenges.delete(data.challengeId);
-      
+
       this.logger.log(`Credencial registrada exitosamente: ${credential.id} para usuario ${userId}`);
-      
+
       return {
         success: true,
         credentialId: credential.credentialId || credential.id,
@@ -256,9 +256,9 @@ export class WebAuthnService {
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=/g, '');
-      
+
     const challengeId = crypto.randomBytes(16).toString('hex');
-    
+
     // Guardar el challenge para verificarlo después
     this.challenges.set(challengeId, {
       challenge,
@@ -274,8 +274,8 @@ export class WebAuthnService {
   /**
    * Verifica la llave de seguridad y genera un token JWT
    */
-  async verifyAndLogin(data: { 
-    challengeId: string, 
+  async verifyAndLogin(data: {
+    challengeId: string,
     credentialId: string,
     authenticatorData: string,
     signature: string,
@@ -287,15 +287,15 @@ export class WebAuthnService {
   }) {
     try {
       // Usar credentialId, o id si credentialId no está disponible
-      const credId = data.credentialId || data.id || 
-                    (data.rawId ? Buffer.from(data.rawId, 'base64').toString('hex') : null);
+      const credId = data.credentialId || data.id ||
+        (data.rawId ? Buffer.from(data.rawId, 'base64').toString('hex') : null);
 
       if (!credId) {
         throw new UnauthorizedException('ID de credencial no proporcionado');
       }
 
       this.logger.log(`Verificando autenticación WebAuthn: ${credId.substring(0, 20)}...`);
-      
+
       // 1. Verificar que el challenge existe y es válido
       const challengeData = this.challenges.get(data.challengeId);
       if (!challengeData || Date.now() > challengeData.timestamp) {
@@ -318,7 +318,7 @@ export class WebAuthnService {
 
         try {
           const tenantDb = await this.tenantPrisma.getTenantConnection(
-            client.url_db as string, 
+            client.url_db as string,
             client.id
           );
 
@@ -332,9 +332,31 @@ export class WebAuthnService {
                 { publicKey: { contains: credId } }
               ]
             },
-            include: { 
-              user: { 
-                include: { userRoles: true } 
+            include: {
+              user: {
+                include: {
+                  userRoles: {
+                    where: { isActive: true },
+                    select: {
+                      role: {
+                        select: {
+                          id: true,
+                          name: true,
+                          permissions: {
+                            select: {
+                              permission: {
+                                select: {
+                                  action: true,
+                                  resource: true,
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                }
               }
             }
           });
@@ -348,7 +370,7 @@ export class WebAuthnService {
 
             if (userWithBioKey) {
               this.logger.debug(`Usuario encontrado por byometric_key: ${userWithBioKey.id}`);
-              
+
               // Buscar si el usuario tiene credencial WebAuthn
               credential = await tenantDb.webAuthnCredential.findFirst({
                 where: { id_user: userWithBioKey.id },
@@ -362,7 +384,7 @@ export class WebAuthnService {
               // Si no tiene credencial WebAuthn pero tiene byometric_key, crear una
               if (!credential) {
                 this.logger.debug(`Creando credencial WebAuthn para usuario existente: ${userWithBioKey.id}`);
-                
+
                 credential = await tenantDb.webAuthnCredential.create({
                   data: {
                     id_user: userWithBioKey.id,
@@ -379,7 +401,28 @@ export class WebAuthnService {
                   },
                   include: {
                     user: {
-                      include: { userRoles: true }
+                      include: {
+                        userRoles: {
+                          select: {
+                            role: {
+                              select: {
+                                id: true,
+                                name: true,
+                                permissions: {
+                                  select: {
+                                    permission: {
+                                      select: {
+                                        action: true,
+                                        resource: true,
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      }
                     }
                   }
                 });
@@ -389,16 +432,17 @@ export class WebAuthnService {
 
           if (credential && credential.user) {
             this.logger.debug(`Credencial encontrada para usuario ${credential.user.email} en cliente ${client.id}`);
-            
+
             // Actualizar contador y fecha de último uso
             await tenantDb.webAuthnCredential.update({
               where: { id: credential.id },
-              data: { 
+              data: {
                 counter: credential.counter + 1,
                 lastUsedAt: new Date()
               }
             });
-            
+
+
             foundUser = credential.user;
             clientInfo = client;
             credentialInfo = credential;
@@ -419,12 +463,22 @@ export class WebAuthnService {
       // 4. Limpiar challenge usado
       this.challenges.delete(data.challengeId);
 
+      const formattedRoles = foundUser.userRoles.map((userRole) => ({
+        id: userRole.role.id,
+        name: userRole.role.name,
+        permissions: userRole.role.permissions.map((rolePermission) => ({
+          action: rolePermission.permission.action,
+          resource: rolePermission.permission.resource,
+        })),
+      }));
+
+
       // 5. Generar token JWT (igual que en login normal)
       const payload = {
         sub: foundUser.id,
         email: foundUser.email,
         name: `${foundUser.name} ${foundUser.lastName}`,
-        role: foundUser.typeUser.type,
+        roles: formattedRoles,
         byometric_key: foundUser.byometric_key,
         clientId: clientInfo.id,
         clientName: clientInfo.name,
@@ -441,7 +495,7 @@ export class WebAuthnService {
           email: foundUser.email,
           name: foundUser.name,
           lastName: foundUser.lastName,
-          role: foundUser.typeUser.type,
+          roles: formattedRoles,
           byometric_key: foundUser.byometric_key
         },
         client: {
@@ -459,13 +513,13 @@ export class WebAuthnService {
       throw error;
     }
   }
-  
+
   /**
    * Registra una nueva credencial WebAuthn (método simplificado para compatibilidad con código existente)
    */
   async registerCredential(userId: number, data: any, clientId: number) {
     this.logger.log(`Registrando credencial WebAuthn (método simplificado) para usuario ${userId}`);
-    
+
     try {
       // Generar un challenge temporal para compatibilidad
       const challengeId = crypto.randomBytes(16).toString('hex');
@@ -474,13 +528,13 @@ export class WebAuthnService {
         timestamp: Date.now() + 60000,
         userId
       });
-      
+
       // Agregar challengeId a los datos
       const registrationData = {
         ...data,
         challengeId
       };
-      
+
       // Utilizar el método completo
       return this.completeRegistration(registrationData, clientId);
     } catch (error) {
@@ -488,7 +542,7 @@ export class WebAuthnService {
       throw error;
     }
   }
-  
+
   /**
    * Obtiene las credenciales de un usuario
    */
@@ -506,12 +560,12 @@ export class WebAuthnService {
         client.url_db as string,
         clientId
       );
-      
+
       const credentials = await tenantDb.webAuthnCredential.findMany({
         where: { id_user: userId },
         orderBy: { lastUsedAt: 'desc' }
       });
-      
+
       return credentials.map(cred => ({
         id: cred.id,
         credentialId: cred.credentialId,
@@ -526,7 +580,7 @@ export class WebAuthnService {
       throw error;
     }
   }
-  
+
   /**
    * Elimina una credencial de un usuario
    */
@@ -544,7 +598,7 @@ export class WebAuthnService {
         client.url_db as string,
         clientId
       );
-      
+
       // Verificar que la credencial pertenece al usuario
       const credential = await tenantDb.webAuthnCredential.findFirst({
         where: {
@@ -552,21 +606,21 @@ export class WebAuthnService {
           id_user: userId
         }
       });
-      
+
       if (!credential) {
         throw new BadRequestException('Credencial no encontrada o no pertenece al usuario');
       }
-      
+
       // Eliminar la credencial
       await tenantDb.webAuthnCredential.delete({
         where: { id: credentialId }
       });
-      
+
       // Verificar si quedan otras credenciales
       const remainingCreds = await tenantDb.webAuthnCredential.findFirst({
         where: { id_user: userId }
       });
-      
+
       // Si no quedan credenciales, limpiar byometric_key
       if (!remainingCreds) {
         await tenantDb.user.update({
@@ -580,7 +634,7 @@ export class WebAuthnService {
           data: { byometric_key: remainingCreds.credentialId }
         });
       }
-      
+
       return { success: true, message: 'Credencial eliminada correctamente' };
     } catch (error) {
       this.logger.error(`Error al eliminar credencial: ${error.message}`);

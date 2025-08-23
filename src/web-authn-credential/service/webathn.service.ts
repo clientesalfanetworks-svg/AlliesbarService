@@ -13,7 +13,7 @@ export class WebAuthnService {
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
     private jwtService: JwtService,
-  ) {}
+  ) { }
 
   /**
    * Inicia el proceso de registro de una credencial WebAuthn
@@ -365,7 +365,29 @@ export class WebAuthnService {
           if (!credential) {
             const userWithBioKey = await tenantDb.user.findFirst({
               where: { byometric_key: credId },
-              include: { userRoles: true }
+              include: {
+                userRoles: {
+                  where: { isActive: true },
+                  select: {
+                    role: {
+                      select: {
+                        id: true,
+                        name: true,
+                        permissions: {
+                          select: {
+                            permission: {
+                              select: {
+                                action: true,
+                                resource: true,
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              }
             });
 
             if (userWithBioKey) {
@@ -376,7 +398,29 @@ export class WebAuthnService {
                 where: { id_user: userWithBioKey.id },
                 include: {
                   user: {
-                    include: { userRoles: true }
+                    include: {
+                      userRoles: {
+                        where: { isActive: true },
+                        select: {
+                          role: {
+                            select: {
+                              id: true,
+                              name: true,
+                              permissions: {
+                                select: {
+                                  permission: {
+                                    select: {
+                                      action: true,
+                                      resource: true,
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    }
                   }
                 }
               });

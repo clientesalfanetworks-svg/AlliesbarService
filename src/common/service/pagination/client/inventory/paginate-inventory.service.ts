@@ -52,6 +52,25 @@ export class PaginationInventoryService {
               email: true,
             },
           },
+        }, 
+           getAdditionalStats: async () => {
+              // estados que interesan: NEW, CHECK_IN, COURTESY, BROKEN
+              const totalBottles = await prisma.inventory.count();
+              const available = await prisma.inventory.count({
+                where: { status: { in: ['NEW', 'CHECK_IN'] } },
+              });
+              const checkout = await prisma.inventory.count({
+                where: { status: 'CHECK_OUT' },
+              });
+              const others = await prisma.inventory.count({
+                where: { status: { in: ['COURTESY', 'BROKEN'] } },
+              });
+          return {
+            totalBottles,
+            available,
+            checkout,
+            others,
+          };
         },
         orderBy: {
           updatedAt: 'desc',

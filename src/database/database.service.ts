@@ -130,20 +130,10 @@ export class DatabaseService {
           id_role: adminRole.id, // Assign the administrator role
         }, clientId);
 
-        //8.3 crear estacion Main Store
-        await tenantDb.typeStation.create({
-          data: {
-            type: "Main Store",
-            shedule: "Monday to Friday, 9 AM to 5 PM",
-            id_user: user.id,
-            days_attention: "Monday, Tuesday, Wednesday, Thursday, Friday"
-          }
-        })
-
         //8.1 crear estacion Main Store
         await tenantDb.typeStation.create({
           data: {
-            type: "Main Store",
+            type: "Main Storage ",
             shedule: "Monday to Friday, 9 AM to 5 PM",
             id_user: user.id,
             days_attention: "Monday, Tuesday, Wednesday, Thursday, Friday"

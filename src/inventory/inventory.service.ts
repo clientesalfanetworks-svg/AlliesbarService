@@ -25,6 +25,7 @@ import { NotificationClientService } from 'src/notification-client/notification-
 import { StatusNotification } from '@prisma/client';
 import { CreateNotificationClientDto } from 'src/notification-client/dto/create-notification-client.dto';
 import { throwError } from 'rxjs';
+import CheckoutInventoryDto from './dto/checkout-inventory.dto';
 
 @Injectable()
 export class InventoryService {
@@ -489,9 +490,21 @@ export class InventoryService {
     id: number,
     clientId: number,
     userId: number,
+    dto: CheckoutInventoryDto
   ): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+
+      const stationExist = await tenantDb.typeStation.findFirst({
+        where: {
+          id: dto.stationId
+        }
+      });
+
+      if (!stationExist) {
+        throw new NotFoundException(`Station with ID ${dto.stationId} does not exist`);
+      }
 
       const inventoryExists = await tenantDb.inventory.findUnique({
         where: { id },
@@ -518,6 +531,7 @@ export class InventoryService {
           status: ActionType.CHECK_OUT,
           reading_type: 'MANUAL',
           id_user: userId,
+          id_station: dto.stationId
         },
       });
 

@@ -96,7 +96,6 @@ export class InventoryController {
 
 
       // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
-      console.log("activatePaginated",queryParams.activatePaginated)
       const activatePaginated = queryParams.activatePaginated ?? true;
 
       return await this.finderService.findAllPaginated(

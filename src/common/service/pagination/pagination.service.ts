@@ -152,8 +152,9 @@ export class PaginationService {
                 totalItems = 0; // Valor por defecto
             }
 
-            // Caso sin paginación
+            // Caso sin paginación: cuando activatePaginated === false traemos TODO sin skip/take
             if (activatePaginated === false) {
+                // usamos queryConfig tal cual (sin skip/take) para traer todos los registros que cumplen el where
                 const allItems = await prisma[entity].findMany(queryConfig);
                 const transformedItems = allItems.map(transformFn);
 
@@ -185,14 +186,21 @@ export class PaginationService {
             // Calcular el índice de inicio para la consulta
             const skip = (pageNumber - 1) * itemsPerPage;
 
-            // Configurar la consulta para obtener elementos para la página actual y las siguientes
-            const prefetchQueryConfig = {
-                ...queryConfig,
-                skip,
-                take: totalItemsToFetch,
-            };
+            // Construir config de consulta según si está activada la paginación
+            let prefetchQueryConfig: any;
+            if (options.activatePaginated === false) {
+                // cuando no hay paginación, traer todos los registros que cumplan where/include/orderBy
+                prefetchQueryConfig = { ...queryConfig };
+            } else {
+                // paginación activa: aplicar skip/take (prefetch si aplica)
+                prefetchQueryConfig = {
+                    ...queryConfig,
+                    skip,
+                    take: totalItemsToFetch,
+                };
+            }
 
-            // Ejecutar consulta con prefetch
+            // Ejecutar consulta
             const fetchedItems = await prisma[entity].findMany(prefetchQueryConfig);
             const transformedItems = fetchedItems.map(transformFn);
 
@@ -208,6 +216,24 @@ export class PaginationService {
                         hasPreviousPage: false,
                         itemsPerPage,
                         ...additionalStats
+                    },
+                    nextPages: [],
+                };
+            }
+            
+            // Si la paginación está desactivada devolvemos todos los registros y una sola "página"
+            if (options.activatePaginated === false) {
+                const allItems = transformedItems;
+                return {
+                    items: allItems,
+                    pagination: {
+                        totalItems: allItems.length,
+                        currentPage: 1,
+                        totalPages: 1,
+                        hasNextPage: false,
+                        hasPreviousPage: false,
+                        itemsPerPage: allItems.length,
+                        ...additionalStats,
                     },
                     nextPages: [],
                 };

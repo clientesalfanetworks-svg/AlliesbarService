@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsISO8601, IsNumber, IsOptional, IsString } from 'class-validator';
 import { ActionType } from 'src/inventory-action/dto/create-action.dto';
 
@@ -26,22 +26,31 @@ export class FilterInventoryDto {
     @IsISO8601()
     discharge_date?: string;
 
+    @ApiPropertyOptional({ description: 'End date for discharge_date range (ISO8601). If provided, discharge_date and this field will define a date range.', example: '2025-07-20' })
+    @IsOptional()
+    @IsISO8601()
+    discharge_date_end?: string;
+
     @ApiPropertyOptional({ description: 'Buscar por marca o categoría', example: 'Absolut' })
     @IsOptional()
     @IsString()
     search?: string;
 
+
     @ApiProperty({
-        description:
-            'Desactivar paginación (true para obtener todos los registros)',
+        description: 'Si es false, devuelve todos los registros sin paginación',
         required: false,
-        default: false,
-        type: Boolean,
     })
     @IsOptional()
-    @Type(() => Boolean)
     @IsBoolean()
+    @Transform(({ value }) => {
+        if (value === 'true') return true;
+        if (value === 'false') return false;
+        if (value === true || value === false) return value;
+        return true; // valor por defecto
+    })
     activatePaginated?: boolean;
+
 }
 
 export class PaginatedInventoryQueryDto extends FilterInventoryDto {

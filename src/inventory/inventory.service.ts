@@ -26,6 +26,7 @@ import { StatusNotification } from '@prisma/client';
 import { CreateNotificationClientDto } from 'src/notification-client/dto/create-notification-client.dto';
 import { throwError } from 'rxjs';
 import CheckoutInventoryDto from './dto/checkout-inventory.dto';
+import RestoreInventoryDto from './dto/restore-inventory.dto';
 
 @Injectable()
 export class InventoryService {
@@ -573,6 +574,86 @@ export class InventoryService {
       return this.exceptionService.handleException(
         error,
         'processCheckoutBottle',
+        'inventory',
+      );
+    }
+  }
+
+  /**
+   * Restore bottle to inventory
+   */
+  async restoreBottle(
+    id: number,
+    clientId: number,
+    userId: number,
+    data: RestoreInventoryDto
+  ): Promise<any> {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+      const inventoryExists = await tenantDb.inventory.findUnique({
+        where: { id },
+        include: { bottle: true },
+      });
+
+      if (!inventoryExists) {
+        throw new NotFoundException(`Inventory with ID ${id} does not exist`);
+      }
+
+      if (
+        inventoryExists.status !== ActionType.BROKEN &&
+        inventoryExists.status !== ActionType.COURTESY 
+      ) {
+        throw new UnprocessableEntityException(
+          `Inventory with ID ${id} is not eligible for restore`,
+        );
+      }
+
+      // Update the inventory as restored
+      const updatedInventory = await tenantDb.inventory.update({
+        where: { id },
+        data: {
+          status: ActionType.CHECK_IN,
+          reading_type: inventoryExists.status === "BROKEN" ? (data.readingType || 'MANUAL') : 'MANUAL',
+          id_user: userId,
+          remainingML: inventoryExists.status === "COURTESY" ? inventoryExists.bottle.milliliters ?? 0 : (data.levelDetected ?? inventoryExists.bottle.milliliters ?? 0),
+          lastUseML: 0,
+          current_cost: inventoryExists.bottle.cost ?? 0,
+        },
+      });
+
+      // Emit the event, without waiting for the response
+      const actionData: CreateInventoryActionDto = {
+        id_inventory: updatedInventory.id,
+        id_user: userId,
+        id_client: clientId,
+        action_type: ActionType.CHECK_IN,
+        id_station: updatedInventory.id_station,
+        reading_type: 'MANUAL',
+        new_ml: updatedInventory.remainingML ?? 0,
+        previous_ml: 0,
+      };
+
+      this.inventoryActionService.createInventoryAction(actionData);
+
+      const counterData: UpdateCounterDto = {
+        id_bottle: inventoryExists.id_bottle,
+        id_client: clientId,
+        quantity_bottles: 1, // increment by 1
+        operation: CounterOperation.INCREMENT,
+      };
+
+      // Emit the event to update the counter, without waiting for the response
+      this.counterService.updateCounter(counterData);
+
+
+      return {
+        inventory: updatedInventory,
+      };
+    }  catch (error) {
+      // Handle unique constraint violations and other errors
+      return this.exceptionService.handleException(
+        error,
+        'restoreBottle',
         'inventory',
       );
     }

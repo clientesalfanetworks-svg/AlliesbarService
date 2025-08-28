@@ -14,6 +14,7 @@ async function bootstrap() {
     'https://dev.alliesbar.com',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
+    'https://x1j61sm2-5173.use2.devtunnels.ms'
   ];
 
   app.enableCors({

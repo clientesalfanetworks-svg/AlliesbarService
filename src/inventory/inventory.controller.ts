@@ -30,6 +30,7 @@ import { FinderInventoryService } from './service/finder.service';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
 import { RoleAccessGuard } from 'src/auth/guard/role-acces.guard';
 import CheckoutInventoryDto from './dto/checkout-inventory.dto';
+import RestoreInventoryDto from './dto/restore-inventory.dto';
 
 const RESOURCE_KEY: string = 'inventory';
 enum ACTIONS {
@@ -181,6 +182,19 @@ export class InventoryController {
     return this.inventoryService.processCheckoutBottle(id, clientId, userId, body);
   }
 
+  @Patch("restore/:id")
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CHECKIN })
+  async restoreInventory(
+    @Body() data: RestoreInventoryDto,
+    @Req() req,
+    @Param('id', new ParseIntPipe()) id: number,
+  ) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    return this.inventoryService.restoreBottle(id, clientId, userId, data);
+  }
+
+
   @Get('by-tottle/:id')
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async getExistingBottleById(
@@ -200,6 +214,7 @@ export class InventoryController {
     const clientId = req.user.clientId;
     return this.inventoryService.getInventoryById(id, clientId);
   }
+
 
   @Get('actions/:id')
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })

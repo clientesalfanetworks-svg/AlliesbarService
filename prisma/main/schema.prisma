@@ -112,7 +112,7 @@ model Client {
   country_code   String
   whatsapp       String   @unique
   address        String
-  logo           String
+  logo           String?  @db.LongText
   username       String   @unique
   password       String
   license        String   @unique

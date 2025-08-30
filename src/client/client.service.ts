@@ -4,6 +4,8 @@ import { DatabaseService } from '../database/database.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import * as bcrypt from 'bcrypt';
+import { UpdateClientDto } from './dto/update-client.dto';
+import { ImagesService } from 'src/images/images.service'; // importa tu servicio de imágenes
 
 @Injectable()
 export class ClientService {
@@ -12,6 +14,7 @@ export class ClientService {
   constructor(
     private prisma: PrismaService,
     private databaseService: DatabaseService,
+    private imagesService: ImagesService, // agrega el servicio de imágenes
   ) { }
 
   /**
@@ -128,6 +131,42 @@ export class ClientService {
     }
   }
 
+  async update(id: number, updateClientDto: UpdateClientDto, logoFile?: Express.Multer.File) {
+    try {
+      // Hashea la contraseña si se actualiza
+      if (updateClientDto.password) {
+        updateClientDto.password = await bcrypt.hash(updateClientDto.password, 10);
+      }
+
+      // Si viene archivo, elimina el anterior y guarda el nuevo
+      if (logoFile) {
+        // Buscar el cliente actual para obtener el nombre del archivo anterior
+        const clienteActual = await this.prisma.client.findUnique({ where: { id } });
+        if (clienteActual?.logo) {
+          // Extraer solo el nombre del archivo del campo logo (ej: /images/clients/43.png)
+          const nombreArchivo = clienteActual.logo.split('/').pop();
+          if (nombreArchivo) {
+            await this.imagesService.deleteImage(nombreArchivo, 'clients');
+          }
+        }
+        // Subir y guardar la nueva imagen
+        const imageUploadResult = await this.imagesService.handleUpload(logoFile, id, "clients");
+        updateClientDto.logo = imageUploadResult.url;
+      }
+
+      const response = await this.prisma.client.update({
+        where: { id },
+        data: { ...updateClientDto },
+      });
+      return response;
+    } catch (error) {
+      this.logger.error(`Error al actualizar cliente: ${error.message}`);
+      if (error instanceof PrismaClientKnownRequestError && error.code === 'P2025') {
+        return { message: `Cliente con ID ${id} no encontrado`, status: 404 }
+      }
+      throw new Error(`No se pudo actualizar el cliente con ID ${id}`);
+    }
+  }
   /**
    * Genera una licencia única para el cliente
    */

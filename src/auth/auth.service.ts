@@ -75,17 +75,21 @@ export class AuthService {
             },
           });
 
-          if (user) {
-            // Verificar la contraseña
-            if (
-              user &&
-              'password' in user &&
-              (await bcrypt.compare(loginDto.password, user.password as string))
-            ) {
-              foundUser = user;
-              clientInfo = client;
-              break;
-            }
+          // Verificar estado del cliente antes de permitir login
+          const clientData = await this.prisma.client.findUnique({
+            where: { id: client.id },
+            select: { statusClient: true }
+          });
+
+          if (
+            user &&
+            'password' in user &&
+            (await bcrypt.compare(loginDto.password, user.password as string)) &&
+            clientData?.statusClient === 'ACTIVE' // Solo si el cliente está activo
+          ) {
+            foundUser = user;
+            clientInfo = client;
+            break;
           }
         } catch (err) {
           this.logger.warn(
@@ -96,7 +100,7 @@ export class AuthService {
       }
 
       if (!foundUser || !clientInfo) {
-        throw new UnauthorizedException('Credenciales inválidas');
+        throw new UnauthorizedException('Credenciales inválidas o cliente inactivo');
       }
 
       // Formatear roles de manera compacta

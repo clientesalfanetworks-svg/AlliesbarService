@@ -58,7 +58,7 @@ export class ClientController {
       }
       return {
         statusCode: response.status || HttpStatus.BAD_REQUEST,
-        message: response.message || 'Error desconocido',
+        message: typeof response === 'object' && 'message' in response ? response.message : 'Error desconocido',
         data: null,
       };
     }
@@ -107,7 +107,7 @@ export class ClientController {
       }
       return {
         statusCode: response.status || HttpStatus.BAD_REQUEST,
-        message: response.message || 'Error desconocido',
+        message: typeof response === 'object' && 'message' in response ? response.message : 'Error desconocido',
         data: null,
       };
     }

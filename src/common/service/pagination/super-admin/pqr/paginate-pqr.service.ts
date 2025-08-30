@@ -1,13 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PaginatedResponse } from '../../interfaces/pagination-service';
-import { PaginationService } from '../pagination.service';
-
-export interface FilterPqrDto {
-  id_client?: number;
-  status?: string;
-  upc?: string;
-  search?: string;
-}
+import { PaginatedResponse } from '../../../interfaces/pagination-service';
+import { PaginationService } from '../../pagination.service';
+import { FilterPqrDto } from 'src/pqr/dto/filter-pqr.dto';
 
 @Injectable()
 export class PaginationPqrService {

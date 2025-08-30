@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service'; // Ajusta la ruta si t
 import { CreatePqrDto } from './dto/create-pqr.dto';
 import { UpdatePqrDto } from './dto/update-pqr.dto';
 import { PaginatedPqrQueryDto } from './dto/filter-pqr.dto';
-import { PaginationPqrService } from 'src/common/service/pagination/pqr/paginate-pqr.service';
+import { PaginationPqrService } from 'src/common/service/pagination/super-admin/pqr/paginate-pqr.service';
 
 @Injectable()
 export class PqrService {

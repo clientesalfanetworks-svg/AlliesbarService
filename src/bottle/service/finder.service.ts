@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
-import { PaginationBottleService } from "src/common/service/pagination/bottle/paginate-bottle.service";
+import { PaginationBottleService } from "src/common/service/pagination/super-admin/bottle/paginate-bottle.service";
 import { FilterBottleDto } from "src/bottle/dto/filter-bottle.dto";
 import { PaginatedResponse } from "src/common/service/interfaces/pagination-service";
 

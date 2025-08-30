@@ -46,9 +46,9 @@ export class PermissionsService implements OnModuleInit {
       const decoratorPermissions = await this.scanControllersForPermissions();
 
       const clientPermissions = decoratorPermissions.filter((p) => !p.isSuper);
-      // const superPermissions = decoratorPermissions.filter((p) => p.isSuper);
+      const superPermissions = decoratorPermissions.filter((p) => p.isSuper);
       // Sincronizar permisos super
-      // await this.syncSuperPermissions(superPermissions);
+      await this.syncSuperPermissions(superPermissions);
 
       // Sincronizar permisos de clientes
       await this.syncClientPermissions(clientPermissions);

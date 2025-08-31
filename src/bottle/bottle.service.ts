@@ -157,33 +157,35 @@ export class BottleService {
   /**
    * Actualiza una botella en el catálogo maestro
    */
-  async update(id: number, updateBottleDto: UpdateBottleDto) {
+    async update(id: number, updateBottleDto: UpdateBottleDto, photo?: Express.Multer.File) {
     try {
-      // Verificar si la botella existe
-      const existingBottle = await this.prisma.bottle.findUnique({
-        where: { id },
-      });
-
+      const existingBottle = await this.prisma.bottle.findUnique({ where: { id } });
       if (!existingBottle) {
         return { message: `Botella con ID ${id} no encontrada`, status: 404 };
       }
-
-      // Actualizar la botella
+  
+      // Si viene foto, elimina la anterior y sube la nueva
+      if (photo) {
+        if (existingBottle.photo) {
+          const nombreArchivo = existingBottle.photo.split('/').pop();
+          if (nombreArchivo) {
+            await this.imagesService.deleteImage(nombreArchivo, 'bottles');
+          }
+        }
+        const imageUploadResult = await this.imagesService.handleUpload(photo, id, "bottles");
+        updateBottleDto.photo = imageUploadResult.url;
+      }
+  
       const updatedBottle = await this.prisma.bottle.update({
         where: { id },
-        data: {
-          ...updateBottleDto,
-        },
+        data: { ...updateBottleDto },
       });
-
-      this.logger.log(`Botella global actualizada: ${updatedBottle.name}`);
-      await this.createBottleNotification(updatedBottle, true); // Create notification for the updated bottle
+  
+      await this.createBottleNotification(updatedBottle, true);
       return updatedBottle;
     } catch (error) {
-      // Log and throw other errors
-      this.logger.error(`Error al crear botella global: ${error.message}`);
-      return this.exepcionService.handleException(error, 'update', 'bottle')
-      throw error;
+      this.logger.error(`Error al actualizar botella global: ${error.message}`);
+      return this.exepcionService.handleException(error, 'update', 'bottle');
     }
   }
 

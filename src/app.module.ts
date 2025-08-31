@@ -26,6 +26,7 @@ import { ImagesModule } from './images/images.module';
 import { RolesModule } from './roles/roles.module';
 import { CustomersModule } from './customers/customers.module';
 import { PqrModule } from './pqr/pqr.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { PqrModule } from './pqr/pqr.module';
     RolesModule,
     CustomersModule,
     PqrModule,
+    MailModule,
   ],
   providers: [
     QrcodeService,

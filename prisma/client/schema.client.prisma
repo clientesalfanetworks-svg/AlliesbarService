@@ -41,6 +41,12 @@ model User {
   Configuration      Configuration[]
   actions            InventoryAction[]
   WebAuthnCredential WebAuthnCredential[]
+
+
+  password_reset_otp     String?
+  password_reset_expires DateTime?
+  otp_request_count      Int        @default(0)
+  last_otp_request_at    DateTime?
 }
 
 model UserRole {

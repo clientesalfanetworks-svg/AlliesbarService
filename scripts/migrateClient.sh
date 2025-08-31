@@ -6,7 +6,7 @@ source .env
 echo "🚀 Iniciando migración de clientes..."
 
 # Obtener lista de clientes activos
-CLIENT_DATA=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} -D${DATABASE_NAME} -e "
+CLIENT_DATA=$(D:\\usr\\programs\\mariadb\\bin\\mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} -D${DB_NAME} -e "
 SELECT id, url_db FROM Client WHERE db_status = 'ACTIVE' AND url_db IS NOT NULL;
 " --batch --skip-column-names)
 

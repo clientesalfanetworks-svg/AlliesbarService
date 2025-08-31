@@ -140,4 +140,24 @@ export class UsersController {
     }
     return response;
   }
+
+  @Patch("status/:id")
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+  })
+  @ApiOperation({ summary: 'Cambiar el estado de un usuario por ID' })
+  @ApiResponse({ status: 200, description: 'Estado del usuario actualizado exitosamente' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  async changeStatus(@Req() req, @Param('id', ParseIntPipe) id: number) {
+    const response = await this.usersService.changeStatus(id, req.user.clientId);
+    if (response['status'] === 404) {
+      throw new NotFoundException(response['message']);
+    } else if (response['status'] === 409) {
+      throw new ConflictException(response['message']);
+    }
+    return response;
+  }
+
+  
 }

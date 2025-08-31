@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Status } from '@prisma/client';
 import { IsNotEmpty, IsEmail, IsString, IsOptional, IsDateString } from 'class-validator';
 
 export class CreateClientDto {
@@ -67,4 +68,8 @@ export class CreateClientDto {
     @IsNotEmpty()
     @IsDateString()
     date_payment: string;
+
+    @ApiProperty({example:`${Object.values(Status).join(' | ')}`})  
+    @IsOptional()
+    status?: Status;
 }

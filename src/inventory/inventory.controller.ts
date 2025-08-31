@@ -74,8 +74,7 @@ export class InventoryController {
   async findPaginated(
     @Req() req: any,
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
-    queryParams: PaginatedInventoryQueryDto,
-    activatePaginated: boolean,
+    queryParams: PaginatedInventoryQueryDto, // <-- use activatePaginated from here
   ) {
     try {
       const clientId = req.user.clientId;
@@ -85,7 +84,10 @@ export class InventoryController {
         id_station: queryParams.id_station,
         status: queryParams.status,
         discharge_date: queryParams.discharge_date,
+        discharge_date_end: queryParams.discharge_date_end,
         search: queryParams.search?.trim(),
+        // si tu DTO incluye activatePaginated en filtros y quieres que sea parte de filters,
+        // puedes agregarlo aquí; si no, lo usaremos directamente abajo.
       };
 
       // Filtrar propiedades undefined
@@ -93,7 +95,11 @@ export class InventoryController {
         (key) => filters[key] === undefined && delete filters[key],
       );
 
-      // Obtener los datos paginados
+
+
+      // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
+      const activatePaginated = queryParams.activatePaginated ?? true;
+
       return await this.finderService.findAllPaginated(
         clientId,
         queryParams.page || 1,

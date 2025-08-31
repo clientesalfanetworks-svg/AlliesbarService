@@ -198,20 +198,54 @@ export class BottleController {
   }
 
   @Patch(':id')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('photo', {
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => {
+      if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+        return cb(new BadRequestException('Solo se permiten imágenes (jpg, jpeg, png, webp)'), false);
+      }
+      cb(null, true);
+    },
+  }))
   @RequirePermissions({
     resource: RESOURCE_KEY,
     action: ACTIONS.UPDATE,
     isSuper: true,
   })
+  @ApiBody(createBottleSchema) // Puedes usar el mismo schema que en create
   @UsePipes(new DateValidationPipe())
   async update(
     @Param('id') id: string,
-    @Body() updateBottleDto: UpdateBottleDto,
+    @UploadedFile() photo: Express.Multer.File,
+    @Req() req,
   ) {
-    const response = await this.bottleService.update(+id, updateBottleDto);
+    // Transformar datos del form-data
+    const formData = this.transformFormData(req.body);
+
+    // Crear instancia del DTO desde form-data
+    const updateBottleDto = plainToClass(UpdateBottleDto, formData);
+
+    // Validar usando class-validator
+    const validationErrors = await validate(updateBottleDto);
+    if (validationErrors.length > 0) {
+      const errorMessages = validationErrors
+        .map((error) => Object.values(error.constraints || {}).join(', '))
+        .join('; ');
+      throw new BadRequestException(`Errores de validación: ${errorMessages}`);
+    }
+
+    // Elimina campos vacíos
+    Object.keys(updateBottleDto).forEach(key => {
+      if (updateBottleDto[key] === '') {
+        delete updateBottleDto[key];
+      }
+    });
+
+    const response = await this.bottleService.update(+id, updateBottleDto, photo);
 
     if (response['status'] === 409) {
-      throw new ConflictException(response['message']); // Return conflict error if it exists
+      throw new ConflictException(response['message']);
     }
 
     return response;

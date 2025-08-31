@@ -49,6 +49,14 @@ export class PaginationClientBottleService {
       // attach QR data URLs to returned items (and nextPages)
       await this.attachQRCodes(result);
 
+      // Agrega la cantidad de botellas a cada item
+      await this.attachBottleCounts(prisma, (result as any).items);
+      if ((result as any).nextPages && Array.isArray((result as any).nextPages)) {
+        for (const page of (result as any).nextPages) {
+          await this.attachBottleCounts(prisma, page.items);
+        }
+      }
+
       return result;
     } catch (error) {
       this.logger.error('Error paginating client bottles:', error);
@@ -83,6 +91,25 @@ export class PaginationClientBottleService {
         await processItems(page.items);
       }
     }
+  }
+
+  private async attachBottleCounts(prisma: any, items: any[]) {
+    if (!Array.isArray(items) || items.length === 0) return;
+    await Promise.all(
+      items.map(async (item) => {
+        try {
+          // Busca todos los Count relacionados a la botella
+          const counts = await prisma.count.findMany({
+            where: { id_bottle: item.id },
+            select: { number_bottles: true }
+          });
+          // Suma la cantidad total
+          item.totalBottles = counts.reduce((sum, c) => sum + (c.number_bottles ?? 0), 0);
+        } catch (err) {
+          item.totalBottles = 0;
+        }
+      })
+    );
   }
 
   private buildClientBottleWhereClause(filters?: FilterClientBottleDto): any {

@@ -87,7 +87,7 @@ model Permission {
 }
 
 model Bottle {
-  id              Int            @id @default(autoincrement())
+  id              Int             @id @default(autoincrement())
   name            String
   type            TypeBottle?
   category        CategoryBottle?
@@ -98,34 +98,35 @@ model Bottle {
   countryOfOrigin String?
   manufacture     String?
   barcode         String?         @unique
-  QRCode          String         @unique
+  QRCode          String          @unique
   productionDate  DateTime?       @db.Date
   photo           String?
   cost            Int?
   container       String?
   retailPrice     Int?
-  cretedAt        DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  cretedAt        DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   id_super        Int
-  super           Super          @relation(fields: [id_super], references: [id])
+  super           Super           @relation(fields: [id_super], references: [id])
 }
 
 model Client {
-  id             Int      @id @default(autoincrement())
+  id             Int       @id @default(autoincrement())
   name           String
-  email          String   @unique
+  email          String    @unique
   country_code   String
-  whatsapp       String   @unique
+  whatsapp       String    @unique
   address        String
-  logo           String
-  username       String   @unique
+  logo           String?   @db.LongText
+  username       String    @unique
   password       String
-  license        String   @unique
-  validity_date  DateTime @db.Date
+  license        String    @unique
+  validity_date  DateTime  @db.Date
   validity_time  String
   method_payment String
-  date_payment   DateTime @db.Date
+  date_payment   DateTime  @db.Date
   city           String
+  statusClient         Status? @default(ACTIVE)
 
   url_db    String?   @unique
   db_name   String?   @unique
@@ -176,6 +177,11 @@ model PQR {
   response String? // Observaciones o respuesta del super admin
 
   createdAt DateTime @default(now())
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
 }
 
 enum PqrStatus {

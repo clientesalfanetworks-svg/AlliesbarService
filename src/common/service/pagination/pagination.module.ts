@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { PaginationService } from './pagination.service';
 import { PaginationInventoryService } from './client/inventory/paginate-inventory.service';
-import { PaginationPqrService } from './pqr/paginate-pqr.service';
+import { PaginationPqrService } from './super-admin/pqr/paginate-pqr.service';
 import { PaginationRoleService } from './role/paginate-role.service';
 import { PaginationClientBottleService } from './client/bottle/paginate-client-bottle.service';
 import { QrcodeService } from '../qrcode.service';
-import { PaginationBottleService } from './bottle/paginate-bottle.service';
+import { PaginationBottleService } from './super-admin/bottle/paginate-bottle.service';
+import { PaginationClientSuperService } from './super-admin/client/pagination-client-super.service';
 @Module({
     providers: [
         PaginationService,
@@ -14,7 +15,8 @@ import { PaginationBottleService } from './bottle/paginate-bottle.service';
         PaginationClientBottleService,
         QrcodeService,
         PaginationBottleService,
-        PaginationRoleService
+        PaginationRoleService,
+        PaginationClientSuperService
     ],
     exports: [
         PaginationService,
@@ -22,7 +24,8 @@ import { PaginationBottleService } from './bottle/paginate-bottle.service';
         PaginationPqrService,
         PaginationClientBottleService,
         PaginationBottleService,
-        PaginationRoleService
+        PaginationRoleService,
+        PaginationClientSuperService
     ],
 })
 export class PaginationModule { }

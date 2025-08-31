@@ -4,11 +4,20 @@ import { ClientController } from './client.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { DatabaseModule } from '../database/database.module';
 import { AuthModule } from 'src/auth/auth.module';
+import { FinderClientSuperService } from './service/finder-client-super.service';
+import { PaginationModule } from 'src/common/service/pagination/pagination.module';
+import { ImagesModule } from 'src/images/images.module';
 
 @Module({
-  imports: [PrismaModule, DatabaseModule, AuthModule],
+  imports: [
+    PrismaModule,
+    DatabaseModule,
+    AuthModule,
+    PaginationModule,
+    ImagesModule
+  ],
   controllers: [ClientController],
-  providers: [ClientService],
+  providers: [ClientService, FinderClientSuperService],
   exports: [ClientService],
 })
-export class ClientModule {}
+export class ClientModule { }

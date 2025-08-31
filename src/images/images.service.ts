@@ -20,12 +20,13 @@ export class ImagesService {
   constructor() {
     this.ensureUploadDirectory('bottles'); // Asegurar directorio para botellas
     this.ensureUploadDirectory('broken'); // Asegurar directorio para botellas rotas
+    this.ensureUploadDirectory('clients'); // Asegurar directorio para logos de clientes
   }
 
   /**
    * Asegura que el directorio de uploads existe
    */
-  private async ensureUploadDirectory(type: 'bottles' | 'broken') {
+  private async ensureUploadDirectory(type: 'bottles' | 'broken'| 'clients') {
     const uploadPath = join(IMAGES_PATH, type);
     if (!existsSync(uploadPath)) {
       await mkdir(uploadPath, { recursive: true });
@@ -36,7 +37,7 @@ export class ImagesService {
   /**
    * Maneja subida de imagen desde form-data (Multer)
    */
-  async handleUpload(file: Express.Multer.File, id: number, type: 'bottles' | 'broken', idClient?: number): Promise<ImageUploadResult> {
+  async handleUpload(file: Express.Multer.File, id: number, type: 'bottles' | 'broken' | 'clients', idClient?: number): Promise<ImageUploadResult> {
     try {
       // Validar tipo MIME
       if (!this.allowedMimeRegex.test(file.mimetype)) {
@@ -74,7 +75,7 @@ export class ImagesService {
   /**
    * Obtiene una imagen del sistema de archivos
    */
-  async getImage(filename: string, type: 'bottles' | 'broken'): Promise<{ buffer: Buffer; mimetype: string }> {
+  async getImage(filename: string, type: 'bottles' | 'broken' | 'clients'): Promise<{ buffer: Buffer; mimetype: string }> {
     try {
       const filepath = join(IMAGES_PATH, type, filename);
 
@@ -113,7 +114,7 @@ export class ImagesService {
   /**
    * Elimina una imagen del sistema de archivos
    */
-  async deleteImage(filename: string, type: 'bottles' | 'broken'): Promise<void> {
+  async deleteImage(filename: string, type: 'bottles' | 'broken' | 'clients'): Promise<void> {
     try {
       const filepath = join(IMAGES_PATH, type, filename);
       await unlink(filepath);

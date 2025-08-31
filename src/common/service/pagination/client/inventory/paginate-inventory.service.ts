@@ -105,20 +105,44 @@ export class PaginationInventoryService {
       whereClause.status = filters.status;
     }
 
+    // discharge_date: if discharge_date_end is provided use a range,
+    // otherwise keep existing single-date behavior.
     if (filters.discharge_date) {
-      whereClause.discharge_date = new Date(filters.discharge_date);
+      const startRaw = filters.discharge_date;
+      const endRaw = (filters as any).discharge_date_end; // optional end date
+
+      const startDate = new Date(startRaw);
+      if (!isNaN(startDate.getTime())) {
+        if (endRaw) {
+          const endDate = new Date(endRaw);
+          if (!isNaN(endDate.getTime())) {
+            // normalize to full day range
+            const start = new Date(startDate);
+            start.setHours(0, 0, 0, 0);
+            const end = new Date(endDate);
+            end.setHours(23, 59, 59, 999);
+            // swap if end before start
+            if (end < start) {
+              const tmp = new Date(start);
+              start.setTime(end.getTime());
+              end.setTime(tmp.getTime());
+            }
+
+            whereClause.discharge_date = { gte: start, lte: end };
+          } else {
+            // invalid end -> fallback to single date as before
+            whereClause.discharge_date = startDate;
+          }
+        } else {
+          // no end provided -> existing behavior
+          whereClause.discharge_date = startDate;
+        }
+      }
     }
 
     // Filtro de búsqueda - IMPORTANTE: cambio de sintaxis para MySQL
     if (filters.search && filters.search.trim() !== '') {
       const searchTerm = filters.search.trim();
-
-      // // Usar startsWith o equals en lugar de contains para MySQL
-      // whereClause.OR = [
-      //   { bottle: { brand: { startsWith: searchTerm } } },
-      //   { bottle: { name: { startsWith: searchTerm } } },
-      //   { bottle: { category: { startsWith: searchTerm } } },
-      // ];
 
       // Alternativa: usar equals
       whereClause.OR = [

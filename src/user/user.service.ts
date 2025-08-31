@@ -65,7 +65,6 @@ export class UsersService {
         },
       });
 
-      console.log("NewUser", newUser)
 
       this.logger.log(`Usuario creado en cliente ${clientId}: ${newUser.email}`);
       return newUser;
@@ -83,7 +82,7 @@ export class UsersService {
         // Verificar si es restricción de email
         if (target.includes('email')) {
           return {
-            message: 'Ya existe un usuario con el mismo email',
+            message: 'Already exist user with same email',
             status: 409,
           };
         }
@@ -99,7 +98,7 @@ export class UsersService {
         }
 
         return {
-          message: `Ya existe un usuario con el mismo ${fieldName}`,
+          message: `Already exist user with same  ${fieldName}`,
           status: 409,
         };
       }
@@ -142,6 +141,14 @@ export class UsersService {
       return tenantDb.user.findMany({
         include: {
           WebAuthnCredential: true, // Incluir credenciales biométricas
+          userRoles: {
+            select: { role: {
+              select: {
+                id: true,
+                name: true,
+              }
+            } }
+          }
         },
       });
     } catch (error) {
@@ -177,7 +184,7 @@ export class UsersService {
       }
 
       // 2. Si se proporciona id_role, manejar la actualización de roles
-      if (id_role !== undefined) {
+        if (id_role !== undefined) {
         // Verificar que el rol existe
         const roleExists = await tenantDb.role.findFirst({
           where: { id: id_role }
@@ -187,36 +194,20 @@ export class UsersService {
           throw new NotFoundException(`Not found role with ID: ${id_role}`);
         }
 
-        const existRoleUser = await tenantDb.userRole.findFirst({
-          where: {
+        // Eliminar todas las asignaciones anteriores de roles para este usuario
+        await tenantDb.userRole.deleteMany({
+          where: { userId: id }
+        });
+
+        // Crear la nueva asignación de rol
+        updateData.userRoles = {
+          create: {
             roleId: id_role,
-            userId: id
+            assignedBy: 1, // System user o el ID del usuario que asigna
+            assignedAt: new Date(),
+            isActive: true
           }
-        })
-
-        // Desactivar todos los roles actuales del usuario
-        // await tenantDb.userRole.updateMany({
-        //   where: {
-        //     userId: id,
-        //     isActive: true
-        //   },
-        //   data: {
-        //     isActive: false,
-        //   }
-        // });
-
-        if (!existRoleUser) {
-          // Crear la nueva asignación de rol
-          updateData.userRoles = {
-            create: {
-              roleId: id_role,
-              assignedBy: 1, // System user o el ID del usuario que asigna
-              assignedAt: new Date(),
-              isActive: true
-            }
-          };
-        }
-
+        };
       }
 
       // 3. Actualizar el usuario con solo los campos proporcionados
@@ -284,6 +275,8 @@ export class UsersService {
       };
     }
   }
+
+
   async delete(id: number, clientId: number): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -306,5 +299,30 @@ export class UsersService {
       this.logger.error(`Error al eliminar usuario: ${error.message}`);
       throw error;
     }
+  }
+
+  async changeStatus(id: number,  clientId: number): Promise<any> {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+      const existingUser = await tenantDb.user.findUnique({
+        where: { id },
+      });
+      if (!existingUser) {
+        return { message: `Usuario con ID ${id} no encontrado`, status: 404 };
+      }
+
+      const updatedUser = await tenantDb.user.update({
+        where: { id },
+        data: { status: existingUser.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'},
+      });
+      this.logger.log(`Estado del usuario con ID ${id} cambiado a ${updatedUser.status} en cliente ${clientId}`);
+      return updatedUser;
+    } catch (error) {
+      this.logger.error(`Error al cambiar estado del usuario: ${error.message}`);
+      return {
+        message: `Error al cambiar el estado del usuario: ${error.message}`,
+        status: 500,
+      };
+    } 
   }
 }

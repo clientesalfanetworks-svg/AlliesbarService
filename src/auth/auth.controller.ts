@@ -5,6 +5,9 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@ne
 import { TokenService } from './token/token.service';
 import { WebAuthnService } from 'src/web-authn-credential/service/webathn.service';
 import { JwtAuthGuard } from './guard/wt-auth.guard';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ValidOtpDto } from './dto/valid-otp.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -130,5 +133,35 @@ export class AuthController {
       req.user.sub,
       req.user.clientId
     );
+  }
+
+  @Post('forgot-password')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Iniciar proceso de recuperación de contraseña' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'OTP enviado si el email existe' })
+  async forgotPassword(@Body() body: ForgotPasswordDto) {
+    return  await this.authService.requestPasswordReset(body.email);
+  }
+
+  @Post('reset-password')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Restablecer la contraseña usando OTP' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Contraseña restablecida exitosamente' })
+  async resetPassword(
+    @Body() data: ResetPasswordDto,
+  ) {
+    return this.authService.resetPasswordWithOtp(data);
+  }
+
+
+  @Post('validate-otp')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Validar OTP sin cambiar contraseña' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'OTP válido' })
+  async validateOtp(
+    @Body() data: ValidOtpDto,
+
+  ) {
+    return this.authService.validateOtp(data);
   }
 }

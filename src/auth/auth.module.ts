@@ -10,6 +10,8 @@ import { TokenService } from './token/token.service';
 import { WebAuthnService } from 'src/web-authn-credential/service/webathn.service';
 import { PermissionsService } from './permisssions.service';
 import { DiscoveryService, MetadataScanner } from '@nestjs/core';
+import { MailModule } from 'src/mail/mail.module';
+import { MailService } from 'src/mail/mail.service';
 
 @Module({
   imports: [
@@ -20,6 +22,7 @@ import { DiscoveryService, MetadataScanner } from '@nestjs/core';
       secret: process.env.JWT_SECRET || 'alliesbar-secret-key',
       signOptions: { expiresIn: '8h' },
     }),
+    MailModule
   ],
   controllers: [AuthController],
   providers: [
@@ -30,6 +33,7 @@ import { DiscoveryService, MetadataScanner } from '@nestjs/core';
     PermissionsService,
     MetadataScanner,
     DiscoveryService,
+    MailService
   ],
   exports: [AuthService, JwtModule, PermissionsService],
 })

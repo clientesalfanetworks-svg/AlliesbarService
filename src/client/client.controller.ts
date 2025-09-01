@@ -15,6 +15,7 @@ import {
   ValidationPipe,
   UseInterceptors,
   UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
 import { ClientService } from './client.service';
 import { CreateClientDto } from './dto/create-client.dto';
@@ -129,26 +130,33 @@ export class ClientController {
     description: 'Client created successfully',
   })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Bad request' })
-  async create(@Body() createClientDto: CreateClientDto, @Req() req) {
+  @UseInterceptors(FileInterceptor('logo'))
+  async create(
+    @Body() createClientDto: CreateClientDto,
+    @Req() req,
+    @UploadedFile() logoFile?: Express.Multer.File
+  ) {
+    // Elimina campos vacíos
+    Object.keys(createClientDto).forEach(key => {
+      if (createClientDto[key] === '') {
+        delete createClientDto[key];
+      }
+    });
+    if (!createClientDto.password) {
+      createClientDto.password = Math.random().toString(36).slice(-8);
+    }else if(!createClientDto.username){
+      createClientDto.username = createClientDto.name
+    }
+
     const superAdminId = req.user.sub;
-
-    const result = await this.clientService.create(
-      createClientDto,
-      superAdminId,
-    );
-
+    const result = await this.clientService.create(createClientDto, superAdminId, logoFile);
     if (result && 'status' in result) {
-      // Es una respuesta de error
       if (result.status === 409) {
         throw new ConflictException(result.message);
       } else if (result.status === 404) {
         throw new NotFoundException(result.message);
       } else {
-        return {
-          statusCode: result.status || HttpStatus.BAD_REQUEST,
-          message: result.message || 'Error desconocido',
-          data: null,
-        };
+        throw new BadRequestException(result.message || 'Error desconocido');
       }
     }
     return result;

@@ -27,6 +27,7 @@ import { MailService } from './mail.service';
     }),
     ],
     controllers: [],
-    providers: [MailService]
+    providers: [MailService],
+    exports: [MailService],
 })
 export class MailModule {}

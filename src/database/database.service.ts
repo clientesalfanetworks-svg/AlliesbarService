@@ -8,7 +8,7 @@ import { writeFile, unlink } from 'fs/promises';
 import { join } from 'path';
 import { Status } from 'src/user/dto/create-user.dto';
 import { PermissionsService } from '../auth/permisssions.service';
-
+import { MailService } from 'src/mail/mail.service';
 const execAsync = promisify(exec);
 
 @Injectable()
@@ -19,13 +19,14 @@ export class DatabaseService {
     private prisma: PrismaService,
     private tenantPrisma: TenantPrismaService,
     private usersService: UsersService,
-    private permissionsService: PermissionsService
+    private permissionsService: PermissionsService,
+    private mailService: MailService
   ) { }
 
   /**
    * Crea una nueva base de datos para un cliente recién registrado
    */
-  async createClientDatabase(clientId: number): Promise<string> {
+  async createClientDatabase(clientId: number, password: string): Promise<string> {
     try {
       // 1. Obtener la información del cliente
       const client = await this.prisma.client.findUnique({
@@ -45,9 +46,19 @@ export class DatabaseService {
       this.logger.log(`Creando base de datos ${dbName} para cliente ${client.name}`);
 
       // 3. Crear la base de datos y usuario usando MySQL
-      const createDbCommand = `mysql -u${process.env.DB_ROOT_USER} -p${process.env.DB_ROOT_PASSWORD} -h localhost -e "CREATE DATABASE IF NOT EXISTS \`${dbName}\`; DROP USER IF EXISTS '${dbUser}'@'localhost'; CREATE USER '${dbUser}'@'localhost' IDENTIFIED  BY '${dbPassword}'; GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${dbUser}'@'localhost'; FLUSH PRIVILEGES;"`;
+      const sql = `
+CREATE DATABASE IF NOT EXISTS \`${dbName}\`;
+DROP USER IF EXISTS '${dbUser}'@'localhost';
+CREATE USER '${dbUser}'@'localhost' IDENTIFIED BY '${dbPassword}';
+GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${dbUser}'@'localhost';
+FLUSH PRIVILEGES;
+`;
+      const sqlFilePath = join(process.cwd(), `create_client_${clientId}.sql`);
+      await writeFile(sqlFilePath, sql);
 
+      const createDbCommand = `mysql -u${process.env.DB_ROOT_USER} -p${process.env.DB_ROOT_PASSWORD} -h localhost < ${sqlFilePath}`;
       await execAsync(createDbCommand);
+      await unlink(sqlFilePath);
 
       // 4. Construir la URL de conexión con codificación adecuada
       const encodedPassword = encodeURIComponent(dbPassword);
@@ -118,7 +129,7 @@ export class DatabaseService {
           name: client.name,
           lastName: 'Admin',
           email: client.email,
-          password: "root1234",
+          password: password,
           post: 'Administrador',
           status: Status.ACTIVE,
           employe_number: 'ADMIN-001',
@@ -141,6 +152,7 @@ export class DatabaseService {
         })
 
         this.logger.log(`Base de datos ${dbName} creada exitosamente con usuario administrador`);
+        await this.mailService.sendWelcomeEmail(client.email, client.name, password);
         return connectionUrl;
       } finally {
         // Limpiar archivo temporal

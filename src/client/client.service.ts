@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DatabaseService } from '../database/database.service';
 import { CreateClientDto } from './dto/create-client.dto';
@@ -20,14 +20,14 @@ export class ClientService {
   /**
    * Crea un nuevo cliente con su propia base de datos
    */
-  async create(createClientDto: CreateClientDto, superAdminId: number) {
+  async create(createClientDto: CreateClientDto, superAdminId: number, logoFile?: Express.Multer.File) {
     try {
-      // 1. Generar licencia única
-      const license = this.generateLicense(createClientDto.name);
+      // Procesa el archivo del logo si existe
+      let logoUrl = createClientDto.logo || 'default-logo.png';
 
+      const license = this.generateLicense(createClientDto.name);
       const hashedPassword = await bcrypt.hash(createClientDto.password, 10);
 
-      // 2. Crear el cliente en la base de datos principal
       const client = await this.prisma.client.create({
         data: {
           name: createClientDto.name,
@@ -35,8 +35,8 @@ export class ClientService {
           country_code: createClientDto.country_code,
           whatsapp: createClientDto.whatsapp,
           address: createClientDto.address,
-          logo: createClientDto.logo || 'default-logo.png',
-          username: createClientDto.username,
+          logo: logoUrl,
+          username: createClientDto.name,
           password: hashedPassword,
           license,
           validity_date: new Date(createClientDto.validity_date),
@@ -51,9 +51,15 @@ export class ClientService {
           id_super: superAdminId,
         },
       });
-
       // 3. Crear la base de datos del cliente
-      const connectionUrl = await this.databaseService.createClientDatabase(client.id);
+      const connectionUrl = await this.databaseService.createClientDatabase(client.id, createClientDto.password);
+
+
+
+      if (logoFile) {
+        const imageUploadResult = await this.imagesService.handleUpload(logoFile, client.id, "clients");
+        logoUrl = imageUploadResult.url;
+      }
 
       // 4. Crear notificación
       await this.prisma.notification.create({
@@ -64,9 +70,10 @@ export class ClientService {
         },
       });
 
-      return this.prisma.client.findUnique({
+      const result = this.prisma.client.findUnique({
         where: { id: client.id },
       });
+      return result;
     } catch (error) {
       this.logger.error(`Error al crear cliente: ${error.message}`);
 
@@ -78,7 +85,7 @@ export class ClientService {
         // Verificar específicamente si es el email
         if (error.meta?.target === 'Client_email_key' ||
           (Array.isArray(error.meta?.target) && error.meta.target.includes('email'))) {
-          return { message: 'Ya existe un cliente con el mismo email', status: 409 };
+          return { message: 'There is already a customer with the same email', status: 409 };
         }
 
         // Para otros campos duplicados
@@ -96,7 +103,7 @@ export class ClientService {
           fieldName = error.meta.target[0] || 'campo';
         }
 
-        return { message: `Ya existe un cliente con el mismo ${fieldName}`, status: 409 };
+        return { message: `There is already a client with the same ${fieldName}`, status: 409 };
       }
       throw error;
     }

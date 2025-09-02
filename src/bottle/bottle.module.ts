@@ -8,6 +8,8 @@ import { ImagesModule } from 'src/images/images.module';
 import { BottleImportService } from './service/import.service';
 import { BottleFinderService } from './service/finder.service';
 import { PaginationModule } from 'src/common/service/pagination/pagination.module';
+import { BullModule } from '@nestjs/bull';
+import { BottleImportProcessor } from './service/bottle-import.processor';
 
 @Module({
   imports: [
@@ -15,13 +17,17 @@ import { PaginationModule } from 'src/common/service/pagination/pagination.modul
     NotificationModule,
     CommonModule,
     ImagesModule,
-    PaginationModule
+    PaginationModule,
+    BullModule.registerQueue({
+      name: 'bottle-import',
+    }),
   ],
   controllers: [BottleController],
   providers: [
     BottleService,
     BottleImportService,
-    BottleFinderService
+    BottleFinderService,
+    BottleImportProcessor
   ],
 })
 export class BottleModule { }

@@ -35,12 +35,12 @@ export class CreateClientDto {
     logo?: string;
 
     @ApiProperty({ example: 'mycompany' })
-    @IsNotEmpty()
+    @IsOptional()
     @IsString()
     username: string;
 
     @ApiProperty({ example: 'securepassword' })
-    @IsNotEmpty()
+    @IsOptional()
     @IsString()
     password: string;
 

@@ -262,7 +262,7 @@ export class BottleController {
   }
 
   @Post('import-csv')
-  @ApiOperation({ summary: 'Importar botellas desde archivo CSV' })
+  @ApiOperation({ summary: 'Importar botellas desde archivo CSV (procesamiento asíncrono)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -278,35 +278,18 @@ export class BottleController {
     },
   })
   @ApiResponse({
-    status: 200,
-    description: 'CSV importado exitosamente',
+    status: 202,
+    description: 'Importación iniciada en segundo plano',
     schema: {
       type: 'object',
       properties: {
         success: { type: 'boolean' },
         message: { type: 'string' },
-        total: { type: 'number' },
-        imported: { type: 'number' },
-        skipped: { type: 'number' },
-        errors: { 
-          type: 'array',
-          items: { type: 'string' }
-        },
-        importedBottles: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'number' },
-              name: { type: 'string' },
-              barcode: { type: 'string' },
-            }
-          }
-        }
+        jobId: { type: 'string' },
+        status: { type: 'string' }
       }
     }
   })
-  @ApiResponse({ status: 409, description: 'Todas las botellas ya existen en la base de datos' })
   @ApiResponse({ status: 400, description: 'Error en formato o contenido del archivo' })
   @UseInterceptors(FileInterceptor('file', {
     limits: {
@@ -330,33 +313,19 @@ export class BottleController {
 
     try {
       const superAdminId = req.user.sub; // ID del super admin desde JWT
-      const result = await this.bottleImportService.importBottlesFromCsv(file, superAdminId);
-      
-      // Si no se importó ninguna botella y hay errores, considerar como conflicto
-      if (result.imported === 0 && result.skipped > 0) {
-        throw new ConflictException({
-          success: false,
-          message: `Ninguna botella pudo ser importada. ${result.skipped} botellas ya existen en la base de datos.`,
-          ...result
-        });
-      }
-      
-      return result;
+      return await this.bottleImportService.queueImportFromCsv(file, superAdminId);
     } catch (error) {
-      if (error instanceof ConflictException) {
-        throw error; // Ya formateado correctamente
-      }
-      
-      if (error.success === false) {
-        // Otros errores formateados del servicio
-        throw new BadRequestException(error);
-      }
-      
       throw new BadRequestException({
         success: false,
-        message: `Error procesando el archivo CSV: ${error.message}`,
+        message: `Error al iniciar la importación: ${error.message}`,
         error: error.message
       });
     }
+  }
+  
+  @Get('import-status/:jobId')
+  @ApiOperation({ summary: 'Consultar estado de una importación CSV' })
+  async getImportStatus(@Param('jobId') jobId: string) {
+    return await this.bottleImportService.getImportStatus(jobId);
   }
 }

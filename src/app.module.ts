@@ -27,6 +27,7 @@ import { RolesModule } from './roles/roles.module';
 import { CustomersModule } from './customers/customers.module';
 import { PqrModule } from './pqr/pqr.module';
 import { MailModule } from './mail/mail.module';
+import { BullModule } from '@nestjs/bull';
 
 @Module({
   imports: [
@@ -55,6 +56,13 @@ import { MailModule } from './mail/mail.module';
     CustomersModule,
     PqrModule,
     MailModule,
+    // Configuración global de Bull
+    BullModule.forRoot({
+      redis: {
+        host: 'localhost',
+        port: 6379,
+      },
+    }),
   ],
   providers: [
     QrcodeService,

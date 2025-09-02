@@ -8,13 +8,16 @@ import { ClientLabelBottleModule } from 'src/client-label-bottle/client-label-bo
 import { FinderClientBottleService } from './service/finder.service';
 import { HttpModule } from '@nestjs/axios';
 import { PaginationModule } from 'src/common/service/pagination/pagination.module';
+import { BottleSyncProcessor } from './sync/bottle-sync-processor.service';
+import { BullModule } from '@nestjs/bull';
 
 @Module({
   imports: [
     BottleLabelModule,
     ClientLabelBottleModule,
     HttpModule,
-    PaginationModule
+    PaginationModule,
+    BullModule.registerQueue({ name: 'bottle-sync' }),
   ],
   controllers: [
     ClientBottleController
@@ -23,7 +26,8 @@ import { PaginationModule } from 'src/common/service/pagination/pagination.modul
     ClientBottleService,
     BottleSyncService,
     CounterService,
-    FinderClientBottleService
+    FinderClientBottleService,
+    BottleSyncProcessor
   ],
 })
 export class ClientBottleModule { }

@@ -4,94 +4,202 @@ import { Injectable } from "@nestjs/common";
 @Injectable()
 export class MailService {
 
-    constructor(private mailerService: MailerService) { }
+  constructor(private mailerService: MailerService) { }
 
 
 
-    async sendUserConfirmation(otp: number, to: string, name: string) {
-        try {
-            await this.mailerService.sendMail({
-                to,
-                subject: 'Your Alliesbar verification code',
-                html: this.buildTemplate(otp, name),
-            });
-        } catch (error) {
-            console.error('Error sending email:', error);
-            throw error;
-        }
+  async sendUserConfirmation(otp: number, to: string, name: string) {
+    try {
+      await this.mailerService.sendMail({
+        to,
+        subject: 'Your Alliesbar verification code',
+        html: this.buildTemplate(otp, name),
+      });
+    } catch (error) {
+      console.error('Error sending email:', error);
+      throw error;
     }
-    async sendWelcomeEmail(email: string, name: string, password: string) {
-        try {
-            await this.mailerService.sendMail({
-                to: email,
-                subject: 'Bienvenido a Alliesbar',
-                html: this.buildWelcomeTemplate(name, email, password),
-            });
-        } catch (error) {
-            console.error('Error sending welcome email:', error);
-            throw error;
-        }
+  }
+  async sendWelcomeEmail(email: string, name: string, password: string) {
+    try {
+      await this.mailerService.sendMail({
+        to: email,
+        subject: 'Welcome to Alliesbar',
+        html: this.buildWelcomeTemplate(name, email, password),
+      });
+    } catch (error) {
+      console.error('Error sending welcome email:', error);
+      throw error;
     }
+  }
 
-    private buildWelcomeTemplate(name: string, email: string, password: string): string {
-        return `
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-          <meta charset="UTF-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <title>Bienvenido a Alliesbar</title>
-          <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet" />
-          <style>
-            body{margin:0;font-family:'Poppins',sans-serif;background:linear-gradient(180deg,#f4f7ff 0%,#ffffff 100%);color:#0f1724;}
-            .container{max-width:680px;margin:30px auto;padding:30px;}
-            .card{background:#fff;border-radius:20px;padding:60px 36px;text-align:center;box-shadow:0 10px 30px rgba(11,37,69,0.06);}
-            h1{margin:0;font-size:22px;color:#0b2545;font-weight:600;}
-            p.lead{margin:14px 0 28px;color:#6c757d;font-weight:500;}
-            .info{margin-top:24px;}
-            .info-table{margin:0 auto;border-collapse:collapse;}
-            .info-table td{padding:12px 18px;font-size:16px;}
-            .info-table .label{color:#6c757d;}
-            .info-table .value{color:#eab308;font-weight:600;}
-            .cta{margin-top:28px;display:block;text-decoration:none;color:#fff;background:linear-gradient(90deg,#0f3460,#0b2545);padding:12px 22px;border-radius:10px;font-weight:600;width:max-content;margin-left:auto;margin-right:auto;}
-            .footer{margin-top:26px;color:#6c757d;font-size:12px;text-align:center;}
-            @media (max-width:520px){.card{padding:36px 20px;}.info-table td{padding:8px 10px;font-size:14px;}}
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="card">
-              <h1>¡Bienvenido a Alliesbar, ${name}!</h1>
-              <p class="lead">
-                Tu cuenta ha sido creada exitosamente.<br>
-                Aquí tienes tus credenciales para ingresar:
-              </p>
-              <div class="info">
-                <table class="info-table">
-                  <tr>
-                    <td class="label">Correo:</td>
-                    <td class="value">${email}</td>
-                  </tr>
-                  <tr>
-                    <td class="label">Contraseña:</td>
-                    <td class="value">${password}</td>
-                  </tr>
-                </table>
-              </div>
-              <a class="cta" href="https://alliesbar.com/login">Ingresar a Alliesbar</a>
-            </div>
-            <div class="footer">
-              <p>No respondas a este correo.</p>
-              <p>Para más información, contacta a tu administrador.</p>
-            </div>
+  private buildWelcomeTemplate(name: string, email: string, password: string): string {
+    return `
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome to Alliesbar</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --gold: #eab308;
+        --gold-light: #fef9e7;
+        --navy: #0f3460;
+        --navy-dark: #0b2545;
+        --light: #ffffff;
+        --text-dark: #0f1724;
+        --muted: #6c757d;
+      }
+      body {
+        margin: 0;
+        font-family: 'Poppins', sans-serif;
+        background: #f4f7ff;
+        color: var(--text-dark);
+        -webkit-font-smoothing: antialiased;
+      }
+      .container {
+        max-width: 650px;
+        margin: 40px auto;
+        padding: 0;
+      }
+      .header {
+        background: linear-gradient(135deg, var(--navy), var(--navy-dark));
+        padding: 30px;
+        text-align: center;
+        border-radius: 16px 16px 0 0;
+      }
+      .logo {
+        margin: 0 auto 15px;
+        width: 80px;
+        height: 80px;
+      }
+      .welcome-text {
+        color: white;
+        font-size: 28px;
+        font-weight: 600;
+        margin: 0;
+      }
+      .card {
+        background: white;
+        border-radius: 0 0 16px 16px;
+        padding: 40px;
+        box-shadow: 0 10px 30px rgba(11,37,69,0.08);
+      }
+      .lead {
+        font-size: 17px;
+        line-height: 1.6;
+        color: #4b5563;
+        margin-bottom: 30px;
+      }
+      .credentials-box {
+        background: var(--gold-light);
+        border: 1px solid rgba(234,179,8,0.2);
+        border-radius: 12px;
+        padding: 25px;
+        margin: 30px 0;
+      }
+      .credential-item {
+        padding: 12px 0;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid rgba(234,179,8,0.15);
+      }
+      .credential-item:last-child {
+        border-bottom: none;
+      }
+      .label {
+        flex: 0 0 100px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .value {
+        flex: 1;
+        font-weight: 600;
+        color: var(--navy-dark);
+        font-size: 16px;
+      }
+      .button {
+        display: inline-block;
+        background: linear-gradient(90deg, var(--gold), #f59e0b);
+        color: white;
+        text-decoration: none;
+        padding: 14px 40px;
+        border-radius: 8px;
+        font-weight: 600;
+        margin-top: 10px;
+        transition: transform 0.2s;
+      }
+      .button:hover {
+        transform: translateY(-2px);
+      }
+      .footer {
+        text-align: center;
+        padding-top: 30px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .highlight {
+        color: var(--navy);
+        font-weight: 500;
+      }
+      @media (max-width: 600px) {
+        .container { padding: 0 15px; margin: 20px auto; }
+        .header { padding: 25px 20px; }
+        .card { padding: 30px 20px; }
+        .credentials-box { padding: 20px 15px; }
+        .lead { font-size: 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <img src="https://dev.alliesbar.com/copa.ico" alt="Alliesbar Logo" class="logo" onerror="this.style.display='none'">
+        <h1 class="welcome-text">Welcome to Alliesbar!</h1>
+      </div>
+      
+      <div class="card">
+        <p class="lead">
+          Hello <span class="highlight">${name}</span>,<br>
+          Your Alliesbar account has been successfully created. We're excited to have you join us!
+        </p>
+        
+        <p>Please use the following credentials to log in to your account:</p>
+        
+        <div class="credentials-box">
+          <div class="credential-item">
+            <div class="label">Email:</div>
+            <div class="value">${email}</div>
           </div>
-        </body>
-        </html>
-      `;
-    }
+          <div class="credential-item">
+            <div class="label">Password:</div>
+            <div class="value">${password}</div>
+          </div>
+        </div>
+        
+        <p>For security reasons, we recommend changing your password after your first login.</p>
+        
+        <center>
+          <a href="https://alliesbar.com" class="button">Sign In to Alliesbar</a>
+        </center>
+        
+        <div class="footer">
+          <p>This is an automated email. Please do not reply.</p>
+          <p>If you need assistance, please contact your administrator.</p>
+          <p>&copy; ${new Date().getFullYear()} Alliesbar. All rights reserved.</p>
+        </div>
+      </div>
+    </div>
+  </body>
+  </html>
+  `;
+  }
 
-    private buildTemplate(otp: number, name: string): string {
-        return `
+  private buildTemplate(otp: number, name: string): string {
+    return `
                 <!DOCTYPE html>
                 <html lang="en">
                 <head>
@@ -274,5 +382,5 @@ export class MailService {
                     
                 </body>
                 </html>`;
-    }
+  }
 }

@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -30,7 +29,7 @@ enum ACTIONS {
   DELETE = 'delete',
   SYNC = 'synchronize',
 }
-import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { FinderClientBottleService } from './service/finder.service';
 import { LookupUpcDto } from './dto/lookup-upc.dto';
 import { PaginatedClientBottleQueryDto } from 'src/client-bottle/dto/filter-client-bottle.dto';
@@ -186,6 +185,8 @@ export class ClientBottleController {
     resource: RESOURCE_KEY,
     action: ACTIONS.SYNC,
   })
+  @ApiOperation({ summary: 'Iniciar sincronización de botellas en segundo plano' })
+  @ApiResponse({ status: 202, description: 'Sincronización iniciada' })
   async syncBottles(
     @Request() req,
     @Body() options: { onlyActive?: boolean; selectedIds?: number[] },
@@ -199,5 +200,15 @@ export class ClientBottleController {
       userId,
       options,
     );
+  }
+  
+  @Get('sync-status/:jobId')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
+  @ApiOperation({ summary: 'Consultar estado de una sincronización' })
+  async getSyncStatus(@Param('jobId') jobId: string) {
+    return await this.bottleSyncService.getSyncStatus(jobId);
   }
 }

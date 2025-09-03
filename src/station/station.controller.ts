@@ -21,7 +21,12 @@ import { CreateStationDto } from './dto/station.dto';
 import { UpdateStationDTO } from './dto/update-station.dto';
 import { UpdateSettingsBottleDto } from './dto/update-setting.dto';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
-import { FilterStationDto, PaginatedStationQueryDto } from './dto/filter-stations.dto';
+import {
+  FilterSettingsStationDto,
+  FilterStationDto,
+  PaginatedSettingsStationQueryDto,
+  PaginatedStationQueryDto,
+} from './dto/filter-stations.dto';
 import { FinderStationService } from './service/FinderStation.service';
 
 const RESOURCE_KEY = 'station';
@@ -36,7 +41,10 @@ enum ACTIONS {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class StationController {
-  constructor(private readonly stationService: StationService, private readonly paginateService: FinderStationService) {}
+  constructor(
+    private readonly stationService: StationService,
+    private readonly paginateService: FinderStationService,
+  ) {}
 
   @Post()
   @RequirePermissions({
@@ -69,55 +77,52 @@ export class StationController {
   }
 
   @Get('paginated')
-    @ApiOperation({
-      summary: 'Obtener estaciones con paginación y filtros opcionales',
-    })
-    @ApiQuery({
-      name: 'activatePaginated',
-      required: false,
-      type: Boolean,
-      description:
-        'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
-    })
-    @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
-    async findPaginated(
-      @Req() req: any,
-      @Query(new ValidationPipe({ transform: true, whitelist: true }))
-      queryParams: PaginatedStationQueryDto, // <-- use activatePaginated from here
-    ) {
-      try {
-        const clientId = req.user.clientId;
-        // Construir el objeto de filtros
-        const filters: FilterStationDto = {
-          isActive: queryParams.isActive,
-          search: queryParams.search?.trim(),
-        };
-  
-        // Filtrar propiedades undefined
-        Object.keys(filters).forEach(
-          (key) => filters[key] === undefined && delete filters[key],
-        );
-  
-  
-  
-        // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
-        const activatePaginated = queryParams.activatePaginated ?? true;
-  
-        return await this.paginateService.findAllPaginated(
-          clientId,
-          queryParams.page || 1,
-          queryParams.limit || 10,
-          filters,
-          activatePaginated,
-        );
-      } catch (error) {
-        console.error('Error in paginated stations request:', error);
-        throw new Error(
-          `Error processing paginated stations request: ${error.message}`,
-        );
-      }
+  @ApiOperation({
+    summary: 'Obtener estaciones con paginación y filtros opcionales',
+  })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
+  async findPaginated(
+    @Req() req: any,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    queryParams: PaginatedStationQueryDto, // <-- use activatePaginated from here
+  ) {
+    try {
+      const clientId = req.user.clientId;
+      // Construir el objeto de filtros
+      const filters: FilterStationDto = {
+        isActive: queryParams.isActive,
+        search: queryParams.search?.trim(),
+      };
+
+      // Filtrar propiedades undefined
+      Object.keys(filters).forEach(
+        (key) => filters[key] === undefined && delete filters[key],
+      );
+
+      // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
+      const activatePaginated = queryParams.activatePaginated ?? true;
+
+      return await this.paginateService.findAllPaginated(
+        clientId,
+        queryParams.page || 1,
+        queryParams.limit || 10,
+        filters,
+        activatePaginated,
+      );
+    } catch (error) {
+      console.error('Error in paginated stations request:', error);
+      throw new Error(
+        `Error processing paginated stations request: ${error.message}`,
+      );
     }
-  
+  }
 
   @Get(':id')
   @RequirePermissions({
@@ -138,13 +143,50 @@ export class StationController {
     resource: RESOURCE_KEY,
     action: ACTIONS.READ,
   })
+  @ApiOperation({
+    summary: 'Obtener configuraciones de botellas por estación',
+  })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
   async findSettingsBottleByStation(
     @Req() req,
     @Param('id', ParseIntPipe) id: number,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    queryParams: PaginatedSettingsStationQueryDto,
   ) {
     const clientId = req.user.clientId;
-    const response = await this.stationService.findSettingsBottle(id, clientId);
-    return response;
+    // Construir el objeto de filtros
+    const filters: FilterSettingsStationDto = {
+      search: queryParams.search?.trim(),
+    };
+
+    // Filtrar propiedades undefined
+    Object.keys(filters).forEach(
+      (key) => filters[key] === undefined && delete filters[key],
+    );
+
+    // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
+    const activatePaginated = true; // debemos paginar siempre en este endpoint
+
+    return await this.paginateService.findSettingsPaginated(
+      clientId,
+      id,
+      queryParams.page || 1,
+      queryParams.limit || 10,
+      filters,
+      activatePaginated,
+    );
+  }
+  catch(error) {
+    console.error('Error in paginated stations request:', error);
+    throw new Error(
+      `Error processing paginated stations request: ${error.message}`,
+    );
   }
 
   @Patch('settings/:id')
@@ -163,6 +205,7 @@ export class StationController {
       clientId,
       data,
     );
+
     return response;
   }
 

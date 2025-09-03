@@ -1,11 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
+import { PaginationEventService } from 'src/common/service/pagination/client/event/pagiante-event.service';
+import { FilterEventDto } from './dto/filter-event.dto';
 
 @Injectable()
 export class EventService {
-  constructor(private tenantPrisma: TenantPrismaService) { }
+  constructor(
+    private tenantPrisma: TenantPrismaService,
+    private paginationEventService: PaginationEventService
+  ) { }
+
+  private readonly logger = new Logger(EventService.name);
   async create(createEventDto: CreateEventDto, clientId: number): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -89,6 +96,30 @@ export class EventService {
     } catch (error) {
       console.error(error)
       throw error
+    }
+  }
+  
+  async findAllPaginated(
+    filters: FilterEventDto,
+    clientId: number,
+    page: number = 1,
+    limit: number = 10
+  ): Promise<any> {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      const result = await this.paginationEventService.paginateEvent({
+        prisma: tenantDb,
+        page,
+        limit,
+        filters,
+        activatePaginated: true
+      });
+
+      return result;
+    } catch (error) {
+      this.logger.error(`Error fetching paginated events: ${error.message}`);
+      throw error;
     }
   }
 }

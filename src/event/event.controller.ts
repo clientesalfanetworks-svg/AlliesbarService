@@ -11,6 +11,8 @@ import {
   NotFoundException,
   ConflictException,
   ParseIntPipe,
+  Query,
+  ValidationPipe,
 } from '@nestjs/common';
 import { EventService } from './event.service';
 import { CreateEventDto } from './dto/create-event.dto';
@@ -19,10 +21,12 @@ import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+import { PaginatedEventQueryDto, FilterEventDto } from './dto/filter-event.dto';
 
 const RESOURCE_KEY = 'event';
 enum ACTIONS {
@@ -63,6 +67,45 @@ export class EventController {
     if (response?.status === 404) throw new NotFoundException(response.message);
     if (response?.status === 409) throw new ConflictException(response.message);
     return response;
+  }
+
+  @Get('paginated')
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
+  @ApiOperation({ summary: 'Obtener eventos paginados con filtros' })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description: 'Si es false devuelve todos los registros sin paginación (por defecto true)',
+  })
+  @ApiResponse({ status: 200, description: 'Lista paginada de eventos' })
+  async findPaginated(
+    @Req() req,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    queryParams: PaginatedEventQueryDto,
+  ) {
+    const clientId = req.user.clientId;
+
+    const filters: FilterEventDto = {
+      id: queryParams.id,
+      id_user: queryParams.id_user,
+      type: queryParams.type,
+      location: queryParams.location,
+      status: queryParams.status,
+      dateFrom: queryParams.dateFrom,
+      dateTo: queryParams.dateTo,
+      search: typeof queryParams.search === 'string' ? queryParams.search.trim() : queryParams.search,
+      activatePaginated: queryParams.activatePaginated,
+    };
+
+    // eliminar claves undefined
+    Object.keys(filters).forEach((k) => (filters as any)[k] === undefined && delete (filters as any)[k]);
+
+    const page = queryParams.page ?? 1;
+    const limit = queryParams.limit ?? 10;
+    const activatePaginated = queryParams.activatePaginated ?? true;
+
+    return this.eventService.findAllPaginated(filters, clientId, page, limit);
   }
 
   @Get(':id')

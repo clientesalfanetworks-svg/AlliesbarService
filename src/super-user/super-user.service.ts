@@ -141,9 +141,7 @@ export class SuperUserService {
     }
 
     // Verificar si existe
-    const existingSuperUser = await this.prisma.super.findUnique({
-      where: { id },
-    });
+    const existingSuperUser = await this.findOne(id)
 
     if (!existingSuperUser) {
       throw new NotFoundException(`Super usuario con ID ${id} no encontrado`);

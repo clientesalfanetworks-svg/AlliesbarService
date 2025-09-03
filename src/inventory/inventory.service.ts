@@ -83,7 +83,6 @@ export class InventoryService {
         const timestamp = Date.now();
         const uniqueId = `${timestamp}-${i}-${Math.random().toString(36).substr(2, 9)}`;
         const tempQRCode = `TEMP-${uniqueId}`;
-        const tempBarcode = `${bottleExists.barcode}-${uniqueId}`;
 
         // Create the inventory record
         let inventory = await tenantDb.inventory.create({
@@ -91,9 +90,9 @@ export class InventoryService {
             id_bottle,
             id_user: userId,
             id_station,
-            barcode: tempBarcode, // skip unique constraint for now
+            barcode: String(bottleExists.barcode), // skip unique constraint for now
             QRCode: tempQRCode, // skip unique constraint for now
-            cost: data.cost ?? bottleExists.cost ?? 0,
+            cost: bottleExists.cost ?? 0, // provide default value of 0 when cost is null
             status: ActionType.NEW,
             sale_price: sale_price ?? bottleExists.retailPrice ?? 0,
             remainingML: bottleExists.milliliters ?? 0,

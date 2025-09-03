@@ -216,7 +216,6 @@ export class StationService {
     clientId: number,
     userId: number,
   ) {
-    console.log("Data recibida para actualizar estación:", updateStationDto);
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       const validateId = await this.findOneStation(id, clientId);
@@ -239,7 +238,6 @@ export class StationService {
       }
 
       if (updateStationDto.is_active !== undefined) {
-        console.log("Entra a actualizar is_active", updateStationDto.is_active);
         dataToUpdate.is_active = updateStationDto.is_active;
       }
 

@@ -5,7 +5,15 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.useGlobalPipes(new ValidationPipe());
+    app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: false,
+      transform: true, // <-- importante: aplica class-transformer (Transform/Type)
+      transformOptions: { enableImplicitConversion: true },
+      disableErrorMessages: false,
+    }),
+  );
 
   // Configuración de CORS simplificada con URLs específicas
   const allowedOrigins = [

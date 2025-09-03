@@ -24,7 +24,9 @@ export class AuthController {
   @ApiResponse({ status: HttpStatus.OK, description: 'Login exitoso' })
   @ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'Credenciales inválidas' })
   async login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+    const response = await this.authService.login(loginDto);
+    console.log('Login response:', response); // Log para depuración
+    return response;
   }
 
   @Post('login-super')

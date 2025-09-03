@@ -36,6 +36,7 @@ export class AuthService {
         select: {
           id: true,
           name: true,
+          logo: true,
           url_db: true,
         },
       });
@@ -81,27 +82,28 @@ export class AuthService {
           });
 
           if (user) {
-            if(user.status !== 'ACTIVE') {
+            if (user.status !== 'ACTIVE') {
               throw new UnauthorizedException('User is not active');
             }
 
-          // Verificar estado del cliente antes de permitir login
-          const clientData = await this.prisma.client.findUnique({
-            where: { id: client.id },
-            select: { statusClient: true }
-          });
+            // Verificar estado del cliente antes de permitir login
+            const clientData = await this.prisma.client.findUnique({
+              where: { id: client.id },
+              select: { statusClient: true }
+            });
 
-          if (
-            user &&
-            'password' in user &&
-            (await bcrypt.compare(loginDto.password, user.password as string)) &&
-            clientData?.statusClient === 'ACTIVE' // Solo si el cliente está activo
-          ) {
-            foundUser = user;
-            clientInfo = client;
-            break;
+            if (
+              user &&
+              'password' in user &&
+              (await bcrypt.compare(loginDto.password, user.password as string)) &&
+              clientData?.statusClient === 'ACTIVE' // Solo si el cliente está activo
+            ) {
+              foundUser = user;
+              clientInfo = client;
+              console.log(clientInfo);
+              break;
+            }
           }
-        }
         } catch (err) {
           this.logger.warn(
             `Error buscando usuario en cliente ${client.id}: ${err.message}`,
@@ -128,6 +130,7 @@ export class AuthService {
       const payload = {
         sub: foundUser.id,
         email: foundUser.email,
+        clientLogo: clientInfo.logo,
         name: `${foundUser.name} ${foundUser.lastName}`,
         byometric_key: foundUser.byometric_key, // Incluimos la llave biométrica si existe
         role: foundUser.userRoles,
@@ -153,6 +156,7 @@ export class AuthService {
         client: {
           id: clientInfo.id,
           name: clientInfo.name,
+          logo: clientInfo.logo,
         },
       };
     } catch (error) {
@@ -200,9 +204,9 @@ export class AuthService {
     }
   }
 
-   /**
-   * Solicitar OTP para reset de contraseña (super o cliente)
-   */
+  /**
+  * Solicitar OTP para reset de contraseña (super o cliente)
+  */
   async requestPasswordReset(email: string) {
     try {
       const OTP_TTL_MIN = parseInt(process.env.OTP_EXPIRY_TIME ?? '5', 10);

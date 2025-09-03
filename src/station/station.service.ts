@@ -216,20 +216,38 @@ export class StationService {
     clientId: number,
     userId: number,
   ) {
+    console.log("Data recibida para actualizar estación:", updateStationDto);
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       const validateId = await this.findOneStation(id, clientId);
       if (validateId['status'] === 404) {
         return validateId;
       }
+
+      const dataToUpdate: any = {};
+
+      if (updateStationDto.type !== undefined) {
+        dataToUpdate.type = updateStationDto.type;
+      }
+
+      if (updateStationDto.days_attention !== undefined) {
+        dataToUpdate.days_attention = updateStationDto.days_attention;
+      }
+
+      if (updateStationDto.shedule !== undefined) {
+        dataToUpdate.shedule = updateStationDto.shedule;
+      }
+
+      if (updateStationDto.is_active !== undefined) {
+        console.log("Entra a actualizar is_active", updateStationDto.is_active);
+        dataToUpdate.is_active = updateStationDto.is_active;
+      }
+
+      dataToUpdate.id_user = userId;
+
       const updatedStation = await tenantDb.typeStation.update({
         where: { id: id },
-        data: {
-          type: updateStationDto.type,
-          days_attention: updateStationDto.days_attention,
-          shedule: updateStationDto.shedule,
-          id_user: userId,
-        },
+        data: dataToUpdate,
       });
       return updatedStation;
     } catch (error) {

@@ -55,4 +55,29 @@ export class ImagesController {
       res.status(404).json({ message: 'Imagen no encontrada' });
     }
   }
+
+  @Get('clients/:filename')
+  @UseGuards(JwtAuthGuard)
+  async getClientImage(
+    @Param('filename') filename: string,
+    @Res() res: Response,
+    @Req() req,
+  ) {
+    try {
+      const { buffer, mimetype } = await this.imagesService.getImage(
+        filename,
+        'clients',
+      );
+
+      res.set({
+        'Content-Type': mimetype,
+        'Content-Length': buffer.length,
+        'Cache-Control': 'public, max-age=3600', // Cache por 1 hora
+      });
+
+      res.send(buffer);
+    } catch (error) {
+      res.status(404).json({ message: 'Imagen de cliente no encontrada' });
+    }
+  }
 }

@@ -5,6 +5,7 @@ import {
   Get,
   MaxFileSizeValidator,
   Param,
+  ParseBoolPipe,
   ParseFilePipe,
   ParseIntPipe,
   Patch,

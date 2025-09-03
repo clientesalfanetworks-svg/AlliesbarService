@@ -7,6 +7,7 @@ import { PaginationClientBottleService } from './client/bottle/paginate-client-b
 import { QrcodeService } from '../qrcode.service';
 import { PaginationBottleService } from './super-admin/bottle/paginate-bottle.service';
 import { PaginationClientSuperService } from './super-admin/client/pagination-client-super.service';
+import { PaginationStationService } from './client/station/paginate-station.service';
 @Module({
     providers: [
         PaginationService,
@@ -16,7 +17,8 @@ import { PaginationClientSuperService } from './super-admin/client/pagination-cl
         QrcodeService,
         PaginationBottleService,
         PaginationRoleService,
-        PaginationClientSuperService
+        PaginationClientSuperService,
+        PaginationStationService
     ],
     exports: [
         PaginationService,
@@ -25,7 +27,8 @@ import { PaginationClientSuperService } from './super-admin/client/pagination-cl
         PaginationClientBottleService,
         PaginationBottleService,
         PaginationRoleService,
-        PaginationClientSuperService
+        PaginationClientSuperService,
+        PaginationStationService
     ],
 })
 export class PaginationModule { }

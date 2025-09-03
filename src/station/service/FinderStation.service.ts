@@ -40,4 +40,32 @@ export class FinderStationService {
         }
     }
 
+
+    async findSettingsPaginated(
+        clientId: number,
+        id_station: number,
+        page: number = 1,
+        limit: number = 10,
+        filters: FilterStationDto = {},
+        activatePaginated: boolean = true
+    ): Promise<PaginatedResponse<any>> {
+        try {
+            const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+            filters['id'] = id_station;
+            // Obtener los datos paginados usando el servicio existente
+            const paginatedResult = await this.paginate.paginateSettingsStation({
+                prisma: tenantDb,
+                page,
+                limit,
+                filters,
+                activatePaginated
+            });
+
+            return paginatedResult;
+        } catch (error) {
+            this.logger.error(`Error al obtener stations paginado: ${error.message}`);
+            throw error;
+        }
+    }
+
 }

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean,  IsISO8601, IsNumber, IsOptional, IsString } from 'class-validator';
 
@@ -38,8 +38,24 @@ export class FilterStationDto {
 
 }
 
+export class FilterSettingsStationDto extends PickType(FilterStationDto, [ 'search'] as const) {}
+
 export class PaginatedStationQueryDto extends FilterStationDto {
     @ApiPropertyOptional({ description: 'Página actual', default: 1, minimum: 1 })
+    @IsOptional()
+    @IsNumber()
+    @Type(() => Number)
+    page?: number;
+
+    @ApiPropertyOptional({ description: 'Elementos por página', default: 10, maximum: 50 })
+    @IsOptional()
+    @IsNumber()
+    @Type(() => Number)
+    limit?: number;
+}
+
+export class PaginatedSettingsStationQueryDto extends FilterSettingsStationDto {
+     @ApiPropertyOptional({ description: 'Página actual', default: 1, minimum: 1 })
     @IsOptional()
     @IsNumber()
     @Type(() => Number)

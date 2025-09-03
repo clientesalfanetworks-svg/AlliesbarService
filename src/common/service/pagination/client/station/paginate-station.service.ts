@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PaginatedResponse } from '../../../interfaces/pagination-service';
 import { PaginationService } from '../../pagination.service';
-import { FilterStationDto } from 'src/station/dto/filter-stations.dto';
+import {
+  FilterSettingsStationDto,
+  FilterStationDto,
+} from 'src/station/dto/filter-stations.dto';
 
 /**
  * Servicio específico para la paginación de stations
@@ -47,7 +50,6 @@ export class PaginationStationService {
             select: {
               inventories: {
                 where: {
-
                   OR: [
                     {
                       status: 'CHECK_OUT',
@@ -63,12 +65,61 @@ export class PaginationStationService {
               },
             },
           },
-        }, 
+        },
         orderBy: {
           type: 'desc',
         },
         activatePaginated: finalActivatePaginated,
-        buildWhereClause: (filters) => this.buildInventoryWhereClause(filters),
+        buildWhereClause: (filters) => this.buildStationWhereClause(filters),
+      });
+    } catch (error) {
+      console.error('Error paginating stations:', error);
+      throw new Error(`Error paginating stations: ${error.message}`);
+    }
+  }
+
+  /**
+   * Pagina los registros de stations con opciones específicas
+   */
+  async paginateSettingsStation<T>(options: {
+    prisma: any;
+    page?: number;
+    limit?: number;
+    filters?: FilterSettingsStationDto;
+    activatePaginated?: boolean;
+  }): Promise<PaginatedResponse<T>> {
+    try {
+      const {
+        prisma,
+        page = 1,
+        limit = 30,
+        filters,
+        activatePaginated = true,
+      } = options;
+
+      // Extraer activatePaginated del filtro si está definido
+      const finalActivatePaginated = activatePaginated;
+      // Usar el servicio genérico de paginación
+      return await this.paginationService.paginateEntity<T>({
+        prisma,
+        entity: 'bottleConfigStation',
+        page,
+        limit,
+        filters,
+        include: {
+          bottleClient: {
+            select: {
+              name: true,
+              photo: true,
+            },
+          },
+        },
+        orderBy: {
+          id_bottle_client: 'asc',
+        },
+        activatePaginated: finalActivatePaginated,
+        buildWhereClause: (filters) =>
+          this.buildSettingsStationWhereClause(filters),
       });
     } catch (error) {
       console.error('Error paginating stations:', error);
@@ -79,26 +130,44 @@ export class PaginationStationService {
   /**
    * Construye la cláusula where para el satation compatible con MySQL
    */
-  private buildInventoryWhereClause(filters?: FilterStationDto): any {
+  private buildStationWhereClause(filters?: FilterStationDto): any {
     const whereClause: any = {};
 
     if (!filters) return whereClause;
 
-
-    if (filters.isActive ) {
+    if (filters.isActive) {
       whereClause.is_active = filters.isActive;
     }
-
-  
 
     // Filtro de búsqueda - IMPORTANTE: cambio de sintaxis para MySQL
     if (filters.search && filters.search.trim() !== '') {
       const searchTerm = filters.search.trim();
 
       // Alternativa: usar equals
-      whereClause.OR = [
-        {  type: { contains: searchTerm } },
-      ];
+      whereClause.OR = [{ type: { contains: searchTerm } }];
+    }
+
+    return whereClause;
+  }
+
+  /**
+   * Construye la cláusula where para el satation compatible con MySQL
+   */
+  private buildSettingsStationWhereClause(filters?: FilterStationDto): any {
+    const whereClause: any = {};
+
+    if (!filters) return whereClause;
+
+    if (filters['id']) {
+      whereClause.id_type_station = filters['id'];
+    }
+
+    // Filtro de búsqueda - IMPORTANTE: cambio de sintaxis para MySQL
+    if (filters.search && filters.search.trim() !== '') {
+      const searchTerm = filters.search.trim();
+
+      // Alternativa: usar equals
+      whereClause.OR = [{ bottleClient: { name: { contains: searchTerm } } }];
     }
 
     return whereClause;

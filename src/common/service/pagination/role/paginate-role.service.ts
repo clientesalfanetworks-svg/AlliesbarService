@@ -120,9 +120,9 @@ export class PaginationRoleService {
         if (!filters) return whereClause;
 
         // aceptar explícitamente true/false (no usar truthiness)
-        if (filters.isActive !== undefined) {
-            whereClause.isActive = filters.isActive;
-        }
+        // if (filters.isActive !== undefined) {
+        //     whereClause.isActive = filters.isActive;
+        // }
 
         if (filters.scope) {
             whereClause.scope = filters.scope;

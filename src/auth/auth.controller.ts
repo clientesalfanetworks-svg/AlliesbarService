@@ -25,7 +25,6 @@ export class AuthController {
   @ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'Credenciales inválidas' })
   async login(@Body() loginDto: LoginDto) {
     const response = await this.authService.login(loginDto);
-    console.log('Login response:', response); // Log para depuración
     return response;
   }
 

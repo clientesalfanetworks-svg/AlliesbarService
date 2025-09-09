@@ -151,6 +151,17 @@ FLUSH PRIVILEGES;
           }
         })
 
+        // 8.2 crear configuracion inicial
+        await tenantDb.configuration.create({
+          data: {
+            beverage_tax: '18%',
+            stock: 100,
+            name_label: 'Standard label',
+            message_sale: 'Thank you for your purchase',
+            id_user: user.id,
+          }
+        })
+
         this.logger.log(`Base de datos ${dbName} creada exitosamente con usuario administrador`);
         await this.mailService.sendWelcomeEmail(client.email, client.name, password);
         return connectionUrl;

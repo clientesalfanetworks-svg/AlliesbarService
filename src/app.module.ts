@@ -29,6 +29,7 @@ import { PqrModule } from './pqr/pqr.module';
 import { MailModule } from './mail/mail.module';
 import { BullModule } from '@nestjs/bull';
 import { EventModule } from './event/event.module';
+import { ConfigurationModule } from './configuration/configuration.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { EventModule } from './event/event.module';
       },
     }),
     EventModule,
+    ConfigurationModule,
   ],
   providers: [
     QrcodeService,

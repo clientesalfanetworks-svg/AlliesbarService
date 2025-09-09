@@ -63,7 +63,7 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
         --to-schema-datasource=./prisma/client/schema.client.prisma \
         --script > migration_preview.sql; then
         
-        # Detectar tablas y columnas que serán eliminadas
+        # Detectar tablas y columnas que se eliminarán
         AFFECTED_TABLES=()
         AFFECTED_COLUMNS=()
         
@@ -147,7 +147,25 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                     
                     echo "✅ Datos restaurados donde fue posible"
                 fi
-                
+
+                # ---> NUEVO: Si no existe ninguna configuración, crear una por defecto
+                CONFIG_COUNT=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT COUNT(*) FROM `Configuration`;') || CONFIG_COUNT=0
+                if [ -z "$CONFIG_COUNT" ] || [ "$CONFIG_COUNT" -eq 0 ]; then
+                  echo "⚙️ No se encontraron configuraciones. Creando configuración por defecto..."
+                  # Buscar un usuario para asignar id_user (usar el primer usuario existente)
+                  USER_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT id FROM `User` ORDER BY id LIMIT 1;')
+                  if [ -z "$USER_ID" ]; then
+                    echo "⚠️ No se encontró usuario para asignar id_user; se usará NULL"
+                    /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "INSERT INTO \`Configuration\` (beverage_tax, stock, name_label, message_sale, id_user) VALUES ('18%', 100, 'Standard label', 'Thank you for your purchase', NULL);"
+                  else
+                    /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "INSERT INTO \`Configuration\` (beverage_tax, stock, name_label, message_sale, id_user) VALUES ('18%', 100, 'Standard label', 'Thank you for your purchase', $USER_ID);"
+                  fi
+                  echo "✅ Configuración por defecto creada."
+                else
+                  echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
+                fi
+                # <--- FIN NUEVO
+
                 ((SUCCESS_COUNT++))
             else
                 echo "❌ Error al migrar cliente $CLIENT_ID"
@@ -165,6 +183,24 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
             if DATABASE_CLIENT_URL="$URL_DB" npx prisma db push \
                 --schema=./prisma/client/schema.client.prisma; then
                 echo "✅ Cliente $CLIENT_ID migrado exitosamente"
+
+                # ---> NUEVO: Si no existe ninguna configuración, crear una por defecto
+                CONFIG_COUNT=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT COUNT(*) FROM `Configuration`;') || CONFIG_COUNT=0
+                if [ -z "$CONFIG_COUNT" ] || [ "$CONFIG_COUNT" -eq 0 ]; then
+                  echo "⚙️ No se encontraron configuraciones. Creando configuración por defecto..."
+                  USER_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT id FROM `User` ORDER BY id LIMIT 1;')
+                  if [ -z "$USER_ID" ]; then
+                    echo "⚠️ No se encontró usuario para asignar id_user; se usará NULL"
+                    /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "INSERT INTO \`Configuration\` (beverage_tax, stock, name_label, message_sale, id_user) VALUES ('18%', 100, 'Standard label', 'Thank you for your purchase', NULL);"
+                  else
+                    /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "INSERT INTO \`Configuration\` (beverage_tax, stock, name_label, message_sale, id_user) VALUES ('18%', 100, 'Standard label', 'Thank you for your purchase', $USER_ID);"
+                  fi
+                  echo "✅ Configuración por defecto creada."
+                else
+                  echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
+                fi
+                # <--- FIN NUEVO
+
                 ((SUCCESS_COUNT++))
             else
                 echo "❌ Error al migrar cliente $CLIENT_ID"

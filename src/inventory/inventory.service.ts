@@ -40,7 +40,7 @@ export class InventoryService {
     private readonly qrCodeService: QrcodeService,
     private readonly imageService: ImagesService,
     private readonly notificationService: NotificationClientService,
-  ) {}
+  ) { }
 
   /**
    * Crear inventario para cada botella fisica del cliente
@@ -51,7 +51,7 @@ export class InventoryService {
     userId: number,
   ): Promise<any> {
     try {
-      const { id_bottle, reading_type, id_station, sale_price } = data;
+      const { id_bottle, reading_type, id_station, sale_price, id_supplier, invoice_number } = data;
 
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
@@ -63,6 +63,16 @@ export class InventoryService {
       const stationExists = await tenantDb.typeStation.findUnique({
         where: { id: id_station },
       });
+
+      const supplierExists = await tenantDb.suppliers.findUnique({
+        where: { id: id_supplier },
+      });
+
+      if (id_supplier && !supplierExists) {
+        throw new NotFoundException(
+          `Supplier with ID ${id_supplier} does not exist`,
+        );
+      }
 
       if (!stationExists) {
         throw new NotFoundException(
@@ -101,6 +111,8 @@ export class InventoryService {
             lastUseML: 0,
             current_cost: bottleExists.cost ?? 0,
             discharge_date: new Date(),
+            id_supplier,
+            invoice_number,
             discharge_time: new Date().toISOString().split('T')[1].slice(0, 5), // format HH:mm
           },
         });
@@ -173,6 +185,21 @@ export class InventoryService {
       };
     } catch (error) {
       console.error(`Error al crear inventario de botella: ${error}`);
+      // si no esta la llave foreana 
+      if (error.code === 'P2003') {
+        const foreignKey = error.meta.field_name;
+        let message = 'Invalid foreign key reference';
+
+        if (foreignKey === 'inventory_id_bottle_fkey') {
+          message = 'The specified bottle does not exist.';
+        } else if (foreignKey === 'inventory_id_station_fkey') {
+          message = 'The specified station does not exist.';
+        } else if (foreignKey === 'id_supplier') {
+          message = 'The specified supplier does not exist.';
+        }
+
+        throw new UnprocessableEntityException(message);
+      }
       this.exceptionService.handleException(error, 'create', 'inventory');
     }
   }
@@ -600,7 +627,7 @@ export class InventoryService {
 
       if (
         inventoryExists.status !== ActionType.BROKEN &&
-        inventoryExists.status !== ActionType.COURTESY 
+        inventoryExists.status !== ActionType.COURTESY
       ) {
         throw new UnprocessableEntityException(
           `Inventory with ID ${id} is not eligible for restore`,
@@ -648,7 +675,7 @@ export class InventoryService {
       return {
         inventory: updatedInventory,
       };
-    }  catch (error) {
+    } catch (error) {
       // Handle unique constraint violations and other errors
       return this.exceptionService.handleException(
         error,
@@ -893,7 +920,7 @@ export class InventoryService {
 
             console.log(
               `Low stock notification created: ${bottle.name} at ${station.type} ` +
-                `(${currentStock}/${minStock})`,
+              `(${currentStock}/${minStock})`,
             );
           } catch (notificationError) {
             console.error(

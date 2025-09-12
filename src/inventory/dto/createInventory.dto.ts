@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive } from "class-validator";
+import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString } from "class-validator";
 import ReadingType from "../core/readingType.enum";
 import { ApiProperty } from "@nestjs/swagger";
 
@@ -61,4 +61,23 @@ export default class CreateInventoryDto {
         type: Number
     })
     cost?: number;
+
+    @IsNumber()
+    @IsPositive()
+    @IsOptional()
+    @ApiProperty({
+        description: 'ID of the supplier',
+        example: 1,
+        type: Number
+    })
+    id_supplier?: number;
+
+    @IsString()
+    @IsOptional()
+    @ApiProperty({
+        description: 'number of the invoice',
+        example: 'F12345',
+        type: String
+    })
+    invoice_number?: string;
 }

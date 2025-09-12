@@ -9,6 +9,7 @@ import { PaginationBottleService } from './super-admin/bottle/paginate-bottle.se
 import { PaginationClientSuperService } from './super-admin/client/pagination-client-super.service';
 import { PaginationStationService } from './client/station/paginate-station.service';
 import { PaginationEventService } from './client/event/pagiante-event.service';
+import { PaginationSuppliersService } from './client/suppliers/pagination-suppliers.service';
 @Module({
     providers: [
         PaginationService,
@@ -20,6 +21,7 @@ import { PaginationEventService } from './client/event/pagiante-event.service';
         PaginationRoleService,
         PaginationClientSuperService,
         PaginationStationService,
+        PaginationSuppliersService,
         PaginationEventService
     ],
     exports: [
@@ -31,6 +33,7 @@ import { PaginationEventService } from './client/event/pagiante-event.service';
         PaginationRoleService,
         PaginationClientSuperService,
         PaginationStationService,
+        PaginationSuppliersService,
         PaginationEventService
     ],
 })

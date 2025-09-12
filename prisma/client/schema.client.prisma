@@ -173,6 +173,9 @@ model Inventory {
   cost            Float
   current_cost    Float
   id_station      Int
+  id_supplier     Int?
+  supplier        Suppliers?        @relation(fields: [id_supplier], references: [id])
+  invoice_number  String?
   createdAt       DateTime?         @default(now())
   updatedAt       DateTime?         @updatedAt
   station         TypeStation       @relation(fields: [id_station], references: [id])
@@ -341,7 +344,7 @@ model Configuration {
 }
 
 model Suppliers {
-  id             Int      @id @default(autoincrement())
+  id             Int         @id @default(autoincrement())
   name           String
   person_contact String
   phone          String
@@ -351,9 +354,10 @@ model Suppliers {
   country        String
   rfc_nif        String
   id_user        Int
-  user           User     @relation(fields: [id_user], references: [id])
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  user           User        @relation(fields: [id_user], references: [id])
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  Inventory      Inventory[]
 }
 
 model Count {

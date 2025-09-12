@@ -42,11 +42,11 @@ model User {
   actions            InventoryAction[]
   WebAuthnCredential WebAuthnCredential[]
 
-
   password_reset_otp     String?
   password_reset_expires DateTime?
-  otp_request_count      Int        @default(0)
+  otp_request_count      Int         @default(0)
   last_otp_request_at    DateTime?
+  Suppliers              Suppliers[]
 }
 
 model UserRole {
@@ -338,6 +338,22 @@ model Configuration {
   Sale         Sale[]
   id_user      Int
   user         User   @relation(fields: [id_user], references: [id])
+}
+
+model Suppliers {
+  id             Int      @id @default(autoincrement())
+  name           String
+  person_contact String
+  phone          String
+  email          String
+  address        String
+  city           String
+  country        String
+  rfc_nif        String
+  id_user        Int
+  user           User     @relation(fields: [id_user], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model Count {

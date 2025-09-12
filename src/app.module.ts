@@ -30,6 +30,7 @@ import { MailModule } from './mail/mail.module';
 import { BullModule } from '@nestjs/bull';
 import { EventModule } from './event/event.module';
 import { ConfigurationModule } from './configuration/configuration.module';
+import { SuppliersModule } from './suppliers/suppliers.module';
 
 @Module({
   imports: [
@@ -67,6 +68,7 @@ import { ConfigurationModule } from './configuration/configuration.module';
     }),
     EventModule,
     ConfigurationModule,
+    SuppliersModule,
   ],
   providers: [
     QrcodeService,

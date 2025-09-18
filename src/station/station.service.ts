@@ -181,6 +181,7 @@ export class StationService {
           days_attention: createStationDto.days_attention,
           shedule: createStationDto.shedule,
           id_user: userId,
+          is_active: createStationDto.is_active ?? true,
         },
       });
 

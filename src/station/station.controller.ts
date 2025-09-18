@@ -55,6 +55,7 @@ export class StationController {
     // Extraer clientId del token JWT
     const clientId = req.user.clientId;
     const userId = req.user.userId;
+    createStationDto.is_active = createStationDto.is_active ?? true;
     return this.stationService.createStation(
       createStationDto,
       clientId,

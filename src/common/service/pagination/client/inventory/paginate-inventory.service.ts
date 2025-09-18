@@ -8,7 +8,7 @@ import { FilterInventoryDto } from 'src/inventory/dto/filter-inventory.dto';
  */
 @Injectable()
 export class PaginationInventoryService {
-  constructor(private readonly paginationService: PaginationService) {}
+  constructor(private readonly paginationService: PaginationService) { }
 
   /**
    * Pagina los registros de inventario con opciones específicas
@@ -45,6 +45,12 @@ export class PaginationInventoryService {
         include: {
           bottle: true,
           station: true,
+          supplier: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
           user: {
             select: {
               id: true,
@@ -52,19 +58,19 @@ export class PaginationInventoryService {
               email: true,
             },
           },
-        }, 
-           getAdditionalStats: async () => {
-              // estados que interesan: NEW, CHECK_IN, COURTESY, BROKEN
-              const totalBottles = await prisma.inventory.count();
-              const available = await prisma.inventory.count({
-                where: { status: { in: ['NEW', 'CHECK_IN'] } },
-              });
-              const checkout = await prisma.inventory.count({
-                where: { status: 'CHECK_OUT' },
-              });
-              const others = await prisma.inventory.count({
-                where: { status: { in: ['COURTESY', 'BROKEN'] } },
-              });
+        },
+        getAdditionalStats: async () => {
+          // estados que interesan: NEW, CHECK_IN, COURTESY, BROKEN
+          const totalBottles = await prisma.inventory.count();
+          const available = await prisma.inventory.count({
+            where: { status: { in: ['NEW', 'CHECK_IN'] } },
+          });
+          const checkout = await prisma.inventory.count({
+            where: { status: 'CHECK_OUT' },
+          });
+          const others = await prisma.inventory.count({
+            where: { status: { in: ['COURTESY', 'BROKEN'] } },
+          });
           return {
             totalBottles,
             available,
@@ -103,6 +109,10 @@ export class PaginationInventoryService {
 
     if (filters.status) {
       whereClause.status = filters.status;
+    }
+
+    if (filters.invoice_number) {
+      whereClause.invoice_number = { contains: filters.invoice_number };
     }
 
     // discharge_date: if discharge_date_end is provided use a range,

@@ -87,8 +87,7 @@ export class InventoryController {
         discharge_date: queryParams.discharge_date,
         discharge_date_end: queryParams.discharge_date_end,
         search: queryParams.search?.trim(),
-        // si tu DTO incluye activatePaginated en filtros y quieres que sea parte de filters,
-        // puedes agregarlo aquí; si no, lo usaremos directamente abajo.
+        invoice_number: queryParams.invoice_number?.trim(),
       };
 
       // Filtrar propiedades undefined

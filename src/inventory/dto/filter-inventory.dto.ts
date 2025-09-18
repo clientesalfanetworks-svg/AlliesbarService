@@ -36,6 +36,10 @@ export class FilterInventoryDto {
     @IsString()
     search?: string;
 
+    @ApiPropertyOptional({ description: 'Buscar por numero de factura', example: 'IM892' })
+    @IsOptional()
+    @IsString()
+    invoice_number?: string;
 
     @ApiProperty({
         description: 'Si es false, devuelve todos los registros sin paginación',

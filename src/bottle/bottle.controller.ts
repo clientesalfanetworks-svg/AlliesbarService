@@ -22,6 +22,7 @@ enum ACTIONS {
 import { BottleImportService } from './service/import.service';
 import { BottleFinderService } from './service/finder.service';
 import { FilterBottleDto, PaginatedBottleQueryDto } from './dto/filter-bottle.dto';
+import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 
 @Controller('bottle')
 @UseGuards(SuperAdminGuard)
@@ -30,7 +31,7 @@ import { FilterBottleDto, PaginatedBottleQueryDto } from './dto/filter-bottle.dt
 export class BottleController {
   constructor(
 
-    private readonly bottleService: BottleService, 
+    private readonly bottleService: BottleService,
     private readonly imagesService: ImagesService,
     private readonly bottleImportService: BottleImportService,
     private readonly bottleFinderService: BottleFinderService
@@ -162,9 +163,18 @@ export class BottleController {
 
   @Get('paginated')
   @ApiOperation({ summary: 'Get paginated bottles with filters' })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
   async findPaginated(
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
     queryParams: PaginatedBottleQueryDto,
+    @Query('activatePaginated', new BooleanTransformPipe(true))
+    activatePaginated: boolean,
   ) {
     const filters: FilterBottleDto = {
       id: queryParams.id,
@@ -174,7 +184,6 @@ export class BottleController {
       category: queryParams.category,
       color: queryParams.color,
       search: typeof queryParams.search === 'string' ? queryParams.search.trim() : queryParams.search,
-      activatePaginated: queryParams.activatePaginated
     };
 
     // Remove undefined keys
@@ -182,7 +191,8 @@ export class BottleController {
 
     const page = queryParams.page ?? 1;
     const limit = queryParams.limit ?? 10;
-    const activatePaginated = queryParams.activatePaginated ?? true;
+
+    console.log(activatePaginated,"jajaj")
 
     return this.bottleFinderService.findBottlesPaginated(page, limit, filters, activatePaginated);
   }
@@ -322,7 +332,7 @@ export class BottleController {
       });
     }
   }
-  
+
   @Get('import-status/:jobId')
   @ApiOperation({ summary: 'Consultar estado de una importación CSV' })
   async getImportStatus(@Param('jobId') jobId: string) {

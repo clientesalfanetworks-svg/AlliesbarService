@@ -32,6 +32,7 @@ import { RequirePermissions } from 'src/common/decorator/require-permissions/req
 import { RoleAccessGuard } from 'src/auth/guard/role-acces.guard';
 import CheckoutInventoryDto from './dto/checkout-inventory.dto';
 import RestoreInventoryDto from './dto/restore-inventory.dto';
+import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 
 const RESOURCE_KEY: string = 'inventory';
 enum ACTIONS {
@@ -50,7 +51,7 @@ export class InventoryController {
   constructor(
     private readonly finderService: FinderInventoryService,
     private readonly inventoryService: InventoryService,
-  ) {}
+  ) { }
 
   @Post('create')
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CREATE })
@@ -75,7 +76,9 @@ export class InventoryController {
   async findPaginated(
     @Req() req: any,
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
-    queryParams: PaginatedInventoryQueryDto, // <-- use activatePaginated from here
+    queryParams: PaginatedInventoryQueryDto,
+    @Query('activatePaginated', new BooleanTransformPipe(true))
+    activatePaginated: boolean,
   ) {
     try {
       const clientId = req.user.clientId;
@@ -97,8 +100,8 @@ export class InventoryController {
 
 
 
-      // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
-      const activatePaginated = queryParams.activatePaginated ?? true;
+      // // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
+      // const activatePaginated = queryParams.activatePaginated ?? true;
 
       return await this.finderService.findAllPaginated(
         clientId,

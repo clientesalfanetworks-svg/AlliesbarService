@@ -42,17 +42,12 @@ export class FilterInventoryDto {
     invoice_number?: string;
 
     @ApiProperty({
-        description: 'Si es false, devuelve todos los registros sin paginación',
+        description: 'Activar/desactivar paginación',
         required: false,
+        default: true,
     })
     @IsOptional()
     @IsBoolean()
-    @Transform(({ value }) => {
-        if (value === 'true') return true;
-        if (value === 'false') return false;
-        if (value === true || value === false) return value;
-        return true; // valor por defecto
-    })
     activatePaginated?: boolean;
 
 }

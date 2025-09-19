@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {  ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -50,14 +50,12 @@ export class FilterBottleDto {
   @IsString()
   search?: string;
 
-  @ApiProperty({
-    description: 'Desactivar paginación (true para obtener todos los registros)',
+  @ApiPropertyOptional({
+    description: 'Activar/desactivar paginación',
     required: false,
-    default: false,
-    type: Boolean,
+    default: true,
   })
   @IsOptional()
-  @Type(() => Boolean)
   @IsBoolean()
   activatePaginated?: boolean;
 }

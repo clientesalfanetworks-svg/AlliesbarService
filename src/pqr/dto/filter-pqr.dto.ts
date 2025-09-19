@@ -26,12 +26,11 @@ export class FilterPqrDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Desactivar paginación (true para obtener todos los registros)',
-    default: false,
-    type: Boolean,
+    description: 'Activar/desactivar paginación',
+    required: false,
+    default: true,
   })
   @IsOptional()
-  @Type(() => Boolean)
   @IsBoolean()
   activatePaginated?: boolean;
 }

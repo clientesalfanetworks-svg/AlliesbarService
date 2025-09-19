@@ -11,7 +11,7 @@ export class BottleFinderService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly paginationBottleService: PaginationBottleService,
-    ) {}
+    ) { }
 
     /**
      * Paginated bottles with filters
@@ -20,11 +20,11 @@ export class BottleFinderService {
         page = 1,
         limit = 10,
         filters?: FilterBottleDto,
-        activatePaginated = true,
+        activatePaginated: boolean = true,
     ): Promise<PaginatedResponse<any>> {
         try {
-            this.logger.log(`Paginating bottles page=${page} limit=${limit}`);
-            
+            this.logger.log(`Paginating bottles page=${page} limit=${limit} activatePaginated=${activatePaginated} filters=${JSON.stringify(filters)}`);
+
             const result = await this.paginationBottleService.paginateBottle({
                 prisma: this.prisma,
                 page,
@@ -32,7 +32,7 @@ export class BottleFinderService {
                 filters,
                 activatePaginated,
             });
-            
+
             return result;
         } catch (err) {
             this.logger.error(`Error paginating bottles: ${err?.message ?? err}`);

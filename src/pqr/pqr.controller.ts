@@ -1,13 +1,14 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query, ValidationPipe } from '@nestjs/common';
 import { PqrService } from './pqr.service';
 import { CreatePqrDto } from './dto/create-pqr.dto';
 import { UpdatePqrDto } from './dto/update-pqr.dto';
 import { SuperAdminGuard } from 'src/auth/guard/super-admin.guard';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/role.guard';
 import { PaginatedPqrQueryDto } from './dto/filter-pqr.dto';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 
 
 const RESOURCE_KEY: string = 'Registration request';
@@ -57,7 +58,20 @@ export class PqrController {
     isSuper: true,
   })
   @ApiBearerAuth()
-  async paginate(@Query() query: PaginatedPqrQueryDto) {
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
+  async paginate(
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query() query: PaginatedPqrQueryDto,
+    @Query('activatePaginated', new BooleanTransformPipe(true))
+    activatePaginated: boolean,
+  ) {
+    query.activatePaginated = activatePaginated;
     return this.pqrService.paginate(query);
   }
 

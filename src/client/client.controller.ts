@@ -24,6 +24,7 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { SuperAdminGuard } from 'src/auth/guard/super-admin.guard';
 import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
@@ -32,6 +33,7 @@ import { FilterClientDto, PaginatedClientQueryDto } from './dto/filter-client.dt
 import { FinderClientSuperService } from './service/finder-client-super.service';
 import { DateValidationPipe } from 'src/common/pipe/date-validation/date-validation.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 
 const RESOURCE_KEY = 'client';
 enum ACTIONS {
@@ -75,9 +77,18 @@ export class ClientController {
     isSuper: true,
   })
   @ApiOperation({ summary: 'Obtener clientes paginados con filtros' })
+  @ApiQuery({
+    name: 'activatePaginated',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
   async findPaginated(
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
     queryParams: PaginatedClientQueryDto,
+    @Query('activatePaginated', new BooleanTransformPipe(true))
+    activatePaginated: boolean,
   ) {
     const filters: FilterClientDto = {
       name: queryParams.name,
@@ -92,7 +103,6 @@ export class ClientController {
 
     const page = queryParams.page ?? 1;
     const limit = queryParams.limit ?? 10;
-    const activatePaginated = queryParams.activatePaginated ?? true;
 
     return this.finderClientSuperService.findClientsPaginated(page, limit, filters, activatePaginated);
   }
@@ -144,7 +154,7 @@ export class ClientController {
     });
     if (!createClientDto.password) {
       createClientDto.password = Math.random().toString(36).slice(-8);
-    }else if(!createClientDto.username){
+    } else if (!createClientDto.username) {
       createClientDto.username = createClientDto.name
     }
 

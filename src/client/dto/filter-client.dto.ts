@@ -1,6 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import {  ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, IsBoolean } from 'class-validator';
-import { Type, Transform } from 'class-transformer';
+import { Type } from 'class-transformer';
 
 export class FilterClientDto {
   @ApiPropertyOptional({ description: 'Nombre del cliente', example: 'Bar Allies' })
@@ -29,12 +29,11 @@ export class FilterClientDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Desactivar paginación (false para obtener todos los registros)',
+    description: 'Activar/desactivar paginación',
+    required: false,
     default: true,
-    type: Boolean,
   })
   @IsOptional()
-  @Transform(({ value }) => value === 'false' ? false : true)
   @IsBoolean()
   activatePaginated?: boolean;
 }

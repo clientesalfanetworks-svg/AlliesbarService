@@ -161,6 +161,12 @@ export class ClientService {
         updateClientDto.logo = imageUploadResult.url;
       }
 
+      if (updateClientDto.statusClient === 'INACTIVE') {
+        updateClientDto.db_status = 'SUSPENDED';
+      } else if (updateClientDto.statusClient === 'ACTIVE') {
+        updateClientDto.db_status = 'ACTIVE';
+      }
+
       const response = await this.prisma.client.update({
         where: { id },
         data: { ...updateClientDto },

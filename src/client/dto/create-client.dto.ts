@@ -71,5 +71,5 @@ export class CreateClientDto {
 
     @ApiProperty({example:`${Object.values(Status).join(' | ')}`})  
     @IsOptional()
-    status?: Status;
+    statusClient?: Status;
 }

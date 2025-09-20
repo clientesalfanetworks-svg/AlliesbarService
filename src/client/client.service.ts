@@ -6,6 +6,7 @@ import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import * as bcrypt from 'bcrypt';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { ImagesService } from 'src/images/images.service'; // importa tu servicio de imágenes
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class ClientService {
@@ -14,7 +15,8 @@ export class ClientService {
   constructor(
     private prisma: PrismaService,
     private databaseService: DatabaseService,
-    private imagesService: ImagesService, // agrega el servicio de imágenes
+    private imagesService: ImagesService,
+    private mailService: MailService,
   ) { }
 
   /**
@@ -159,6 +161,17 @@ export class ClientService {
         // Subir y guardar la nueva imagen
         const imageUploadResult = await this.imagesService.handleUpload(logoFile, id, "clients");
         updateClientDto.logo = imageUploadResult.url;
+      }
+
+      if (updateClientDto.statusClient === 'INACTIVE') {
+        updateClientDto.db_status = 'SUSPENDED';
+        const clienteActual = await this.prisma.client.findUnique({ where: { id } });
+        if (clienteActual) {
+          const validityDateTime = new Date(`${clienteActual.validity_date.toISOString().split('T')[0]}T${clienteActual.validity_time}`);
+          await this.mailService.sendLicenseExpiredEmail(clienteActual.email, clienteActual.name, validityDateTime);
+        }
+      } else if (updateClientDto.statusClient === 'ACTIVE') {
+        updateClientDto.db_status = 'ACTIVE';
       }
 
       const response = await this.prisma.client.update({

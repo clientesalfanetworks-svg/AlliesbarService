@@ -1,4 +1,5 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DbStatus, Status } from '@prisma/client';
 import { IsOptional, IsEmail, IsString, IsDateString } from 'class-validator';
 
 export class UpdateClientDto {
@@ -66,4 +67,12 @@ export class UpdateClientDto {
   @IsOptional()
   @IsDateString()
   date_payment?: string;
+
+  @ApiProperty({ example: `${Object.values(Status).join(' | ')}` })
+  @IsOptional()
+  statusClient?: Status;
+
+  @ApiProperty({ example: `${Object.values(DbStatus).join(' | ')}` })
+  @IsOptional()
+  db_status?: DbStatus;
 }

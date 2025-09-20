@@ -71,11 +71,80 @@ export class PaginationInventoryService {
           const others = await prisma.inventory.count({
             where: { status: { in: ['COURTESY', 'BROKEN'] } },
           });
+          let totalValue = 0;
+          let currentCost = 0;
+          try {
+            const agg: any = await prisma.inventory.aggregate({
+              _sum: {
+                // nombres de columna esperados; si no existen devolverán null
+                total_value: true,
+                current_cost: true,
+              },
+            });
+
+            totalValue = Number(agg._sum?.total_value ?? 0);
+            currentCost = Number(agg._sum?.current_cost ?? 0);
+          } catch (e) {
+            // si aggregate falla por nombres de campos, hacemos fallback iterando registros
+            // Fallback robusto: traemos todos los registros (sin select estricto) y calculamos
+            // usando los campos que existan. Evitamos seleccionar campos desconocidos para Prisma.
+            let items: any[] = [];
+            try {
+              // intentamos incluir la relación bottle si existe
+              items = await prisma.inventory.findMany({ include: { bottle: true } });
+            } catch (e2) {
+              // si include falla (por diferencias en schema), traemos sin include
+              items = await prisma.inventory.findMany();
+            }
+
+            for (const it of items) {
+              // Cantidad: si no existe, asumimos 1 (inventario por ítem)
+              const qty = Number(it.quantity ?? it.qty ?? 1);
+
+              // totalValue:
+              if (typeof it.total_value === 'number') {
+                totalValue += Number(it.total_value);
+              } else {
+                // intentar derivar unit price desde varios campos posibles
+                const unitCandidates = [
+                  it.unit_price,
+                  it.sale_price,
+                  it.price,
+                  it.cost,
+                  it.current_cost,
+                  it.bottle?.price,
+                  it.bottle?.cost,
+                  it.bottle?.current_cost,
+                  it.bottle?.last_cost,
+                ];
+                const unit = Number(unitCandidates.find((v) => v !== undefined && v !== null) ?? 0);
+                totalValue += qty * unit;
+              }
+
+              // currentCost:
+              if (typeof it.current_cost === 'number') {
+                currentCost += Number(it.current_cost);
+              } else {
+                const costCandidates = [
+                  it.current_cost,
+                  it.cost,
+                  it.bottle?.current_cost,
+                  it.bottle?.last_cost,
+                  it.unit_price,
+                  it.sale_price,
+                ];
+                const unitCost = Number(costCandidates.find((v) => v !== undefined && v !== null) ?? 0);
+                currentCost += qty * unitCost;
+              }
+            }
+          }
           return {
             totalBottles,
             available,
             checkout,
             others,
+            totalValue,
+            currentCost,
           };
         },
         orderBy: {

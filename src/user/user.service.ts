@@ -5,6 +5,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { WebAuthnCredentialService } from 'src/web-authn-credential/web-authn-credential.service';
+import { info } from 'console';
 
 @Injectable()
 export class UsersService {
@@ -116,6 +117,14 @@ export class UsersService {
   async findOne(id: number, clientId: number): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+      const infoClient = await this.prisma.client.findUnique({
+        where: { id: clientId },
+      });
+
+      if (!infoClient) {
+        throw new NotFoundException(`Client with ID ${clientId} not found`);
+      }
+
       const user = await tenantDb.user.findUnique({
         where: { id },
         include: {
@@ -125,7 +134,15 @@ export class UsersService {
       if (!user) {
         return { message: `Usuario con ID ${id} no encontrado`, status: 404 };
       }
-      return user;
+
+      const extracInfoClient = {
+        method_payment: infoClient.method_payment,
+        date_payment: infoClient.date_payment,
+        validity_date: infoClient.validity_date,
+        validity_time: infoClient.validity_time,
+      }
+
+      return { ...user, client: extracInfoClient };
     } catch (error) {
       this.logger.error(`Error al obtener usuario por ID: ${error.message}`);
       throw error;

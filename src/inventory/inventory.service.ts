@@ -37,7 +37,6 @@ export class InventoryService {
     private readonly inventoryActionService: InventoryActionService,
     private readonly inventoryLabelService: InventoryLabelService,
     private readonly counterService: CounterService,
-    private readonly qrCodeService: QrcodeService,
     private readonly imageService: ImagesService,
     private readonly notificationService: NotificationClientService,
   ) { }
@@ -680,129 +679,6 @@ export class InventoryService {
       return this.exceptionService.handleException(
         error,
         'restoreBottle',
-        'inventory',
-      );
-    }
-  }
-
-  /**
-   * Get inventory by ID
-   */
-  async getInventoryById(id: number, clientId: number): Promise<any> {
-    try {
-      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
-
-      const inventory = await tenantDb.inventory.findUnique({
-        where: { id },
-        include: { bottle: true, station: true },
-      });
-
-      if (!inventory) {
-        throw new NotFoundException(`Inventory with ID ${id} does not exist`);
-      }
-
-      const qrCodeUrl = await this.qrCodeService.generateQRAsDataURL(
-        `allies-bar://inventory/${inventory.id}`,
-      );
-
-      return {
-        ...inventory,
-        QRCode: qrCodeUrl,
-      };
-    } catch (error) {
-      // Handle unique constraint violations and other errors
-      return this.exceptionService.handleException(
-        error,
-        'getInventoryById',
-        'inventory',
-      );
-    }
-  }
-
-  /**
-   * Get existing bottle by ID
-   */
-  async getExistingBottleById(id: number, clientId: number): Promise<any> {
-    try {
-      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
-
-      const bottle = await tenantDb.bottleClient.findUnique({
-        where: { id: id },
-      });
-
-      if (!bottle) {
-        throw new NotFoundException(`Bottle with ID ${id} does not exist`);
-      }
-
-      const existings = await tenantDb.inventory.findMany({
-        where: { id_bottle: id },
-        include: { bottle: true, station: true },
-      });
-
-      const existingsWithQR = await Promise.all(
-        existings.map(async (inventory) => {
-          const qrCodeUrl = await this.qrCodeService.generateQRAsDataURL(
-            `allies-bar://inventory/${inventory.id}`,
-          );
-          return {
-            ...inventory,
-            QRCode: qrCodeUrl,
-            current_cost: inventory.current_cost.toFixed(2),
-            sale_price: inventory.sale_price.toFixed(2),
-          };
-        }),
-      );
-
-      return {
-        data: existingsWithQR,
-      };
-    } catch (error) {
-      // Handle unique constraint violations and other errors
-      return this.exceptionService.handleException(
-        error,
-        'getExistingBottleById',
-        'inventory',
-      );
-    }
-  }
-
-  async getActionsByInventoryId(id: number, clientId: number) {
-    try {
-      const tentantDb = await this.tenantPrisma.getClientDbConnection(clientId);
-      if (!tentantDb) {
-        throw new NotFoundException('Client not found');
-      }
-
-      const inventoryDb = await tentantDb.inventory.findFirst({
-        where: {
-          id,
-        },
-      });
-
-      if (!inventoryDb) {
-        throw new NotFoundException('Inventory not found');
-      }
-
-      const actions = await tentantDb.inventoryAction.findMany({
-        where: {
-          id_inventory: id,
-        },
-        include: {
-          user: {
-            select: {
-              name: true,
-              lastName: true,
-              email: true,
-            },
-          },
-        },
-      });
-
-      return actions;
-    } catch (error) {
-      return this.exceptionService.handleException(
-        error,
-        'getActionByInventoryId',
         'inventory',
       );
     }

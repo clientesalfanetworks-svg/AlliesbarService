@@ -200,12 +200,21 @@ export class InventoryController {
 
   @Get('by-tottle/:id')
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
+  @ApiQuery({
+    name: 'latestOnly',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registro de esa botella',
+  })
   async getExistingBottleById(
     @Param('id', new ParseIntPipe()) id: number,
     @Req() req,
+    @Query('latestOnly', new BooleanTransformPipe(false))
+    latestOnly: boolean,
   ) {
     const clientId = req.user.clientId;
-    return this.inventoryService.getExistingBottleById(id, clientId);
+    return this.finderService.getExistingBottleById(id, clientId, !!latestOnly);
   }
 
   @Get('/:id')
@@ -215,7 +224,7 @@ export class InventoryController {
     @Req() req,
   ) {
     const clientId = req.user.clientId;
-    return this.inventoryService.getInventoryById(id, clientId);
+    return this.finderService.getInventoryById(id, clientId);
   }
 
 
@@ -226,6 +235,6 @@ export class InventoryController {
     @Req() req,
   ) {
     const clientId = req.user.clientId;
-    return this.inventoryService.getActionsByInventoryId(id, clientId);
+    return this.finderService.getActionsByInventoryId(id, clientId);
   }
 }

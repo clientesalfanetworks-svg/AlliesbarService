@@ -50,7 +50,7 @@ export class InventoryService {
     userId: number,
   ): Promise<any> {
     try {
-      const { id_bottle, reading_type, id_station, sale_price, id_supplier, invoice_number } = data;
+      const { id_bottle, reading_type, id_station, sale_price, id_supplier, invoice_number, cost } = data;
 
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
@@ -101,7 +101,7 @@ export class InventoryService {
             id_station,
             barcode: String(bottleExists.barcode), // skip unique constraint for now
             QRCode: tempQRCode, // skip unique constraint for now
-            cost: bottleExists.cost ?? 0, // provide default value of 0 when cost is null
+            cost: cost ?? 0, // provide default value of 0 when cost is null
             status: ActionType.NEW,
             sale_price: sale_price ?? bottleExists.retailPrice ?? 0,
             remainingML: bottleExists.milliliters ?? 0,

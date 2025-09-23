@@ -81,6 +81,8 @@ export class AuthService {
             },
           });
 
+          console.log(user,"jaja");
+
           if (user) {
             if (user.status !== 'ACTIVE') {
               throw new UnauthorizedException('User is not active');
@@ -92,6 +94,8 @@ export class AuthService {
               select: { statusClient: true }
             });
 
+            console.log(clientData,"client data");
+
             if (
               user &&
               'password' in user &&
@@ -100,7 +104,6 @@ export class AuthService {
             ) {
               foundUser = user;
               clientInfo = client;
-              console.log(clientInfo);
               break;
             }
           }
@@ -111,7 +114,7 @@ export class AuthService {
           continue;
         }
       }
-
+      console.log(foundUser, clientInfo);
       if (!foundUser || !clientInfo) {
         throw new UnauthorizedException('Credenciales inválidas o cliente inactivo');
       }

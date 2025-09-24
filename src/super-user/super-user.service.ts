@@ -55,6 +55,13 @@ export class SuperUserService {
     return superUsers;
   }
 
+  async findUsername(username: string){
+    const user = await this.prisma.super.findFirst({
+      where:{username}
+    })
+    return user;
+  }
+
   async findOne(id: number) {
     const superUser = await this.prisma.super.findUnique({
       where: { id },

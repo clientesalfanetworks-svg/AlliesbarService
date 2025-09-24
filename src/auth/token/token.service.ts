@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { use } from 'passport';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
 
@@ -93,6 +94,11 @@ export class TokenService {
       if (!user || user.email !== email) {
         this.logger.warn(`Usuario ${userId} no encontrado o email no coincide`);
         throw new UnauthorizedException('Usuario no encontrado');
+      }
+      //3.1 Verificar que el usuario está activo
+      if (user.status !== 'ACTIVE') {
+        this.logger.warn(`Usuario ${userId} está inactivo`);
+        throw new UnauthorizedException('Usuario inactivo');
       }
 
       // 4. Verificar que el rol sigue siendo el mismo

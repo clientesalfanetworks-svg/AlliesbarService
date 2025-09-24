@@ -192,7 +192,6 @@ export class BottleController {
     const page = queryParams.page ?? 1;
     const limit = queryParams.limit ?? 10;
 
-    console.log(activatePaginated,"jajaj")
 
     return this.bottleFinderService.findBottlesPaginated(page, limit, filters, activatePaginated);
   }

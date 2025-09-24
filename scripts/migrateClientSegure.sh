@@ -12,6 +12,108 @@ fi
 
 echo "🚀 Iniciando migración automática con preservación de datos..."
 
+# Verificar y crear usuario System default si no existe
+ensure_system_default_user() {
+  echo "🔍 Verificando si existe usuario 'Sytem default' en la tabla Super..."
+  
+  # Verificar si existe el usuario
+  USER_EXISTS=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -sN -e "SELECT COUNT(*) FROM Super WHERE username='Sytem default';" 2>/dev/null || echo "0")
+  
+  if [ "$USER_EXISTS" = "0" ] || [ -z "$USER_EXISTS" ]; then
+    echo "⚙️ Creando usuario 'Sytem default' con password hasheada..."
+    
+    # Generar hash de la contraseña usando bcrypt (similar a cómo lo hace el servicio)
+    # Usamos Node.js con bcrypt para mantener consistencia con el servicio
+    PASSWORD="root1234"
+    HASHED_PASSWORD=$(node -e "const bcrypt = require('bcrypt'); bcrypt.hash('$PASSWORD', 10).then(hash => { console.log(hash); process.exit(0); });" 2>/dev/null)
+    
+    # Si falla el hash (por ejemplo, si bcrypt no está instalado), intentar con npx
+    if [ -z "$HASHED_PASSWORD" ]; then
+      echo "🔄 Usando npx para generar hash bcrypt..."
+      HASHED_PASSWORD=$(npx -p bcrypt -c "console.log(require('bcrypt').hashSync('$PASSWORD', 10))" 2>/dev/null)
+    fi
+    
+    # Si todavía falla, usar contraseña sin hash pero loguear advertencia
+    if [ -z "$HASHED_PASSWORD" ]; then
+      echo "⚠️ No se pudo generar hash. Usando contraseña sin encriptar (inseguro)."
+      HASHED_PASSWORD="$PASSWORD"
+    else
+      echo "✅ Hash bcrypt generado correctamente"
+    fi
+    
+    # Escapar caracteres especiales en el hash para SQL
+    ESCAPED_HASH=$(echo "$HASHED_PASSWORD" | sed "s/'/\\\\'/g")
+    
+    # Usar el formato completo del INSERT según la estructura de la tabla
+    echo "🔑 Insertando con todos los campos requeridos y contraseña hasheada"
+    /usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -e "
+      INSERT INTO Super (
+        name, 
+        username, 
+        password, 
+        code_country, 
+        whatsapp_personal, 
+        email_personal, 
+        byometric_key, 
+        whatsapp_attention_client, 
+        email_contact, 
+        cretedAt, 
+        updatedAt, 
+        last_otp_request_at, 
+        otp_request_count, 
+        password_reset_expires, 
+        password_reset_otp
+      ) VALUES (
+        'Sytem default',
+        'Sytem default',
+        '$ESCAPED_HASH',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        CURRENT_TIMESTAMP(3),
+        CURRENT_TIMESTAMP(3),
+        NULL,
+        0,
+        NULL,
+        NULL
+      );" 2>/dev/null
+    
+    # Verificar si se creó correctamente
+    USER_EXISTS_NOW=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -sN -e "SELECT COUNT(*) FROM Super WHERE username='Sytem default';" 2>/dev/null || echo "0")
+    if [ "$USER_EXISTS_NOW" != "0" ]; then
+      echo "✅ Usuario 'Sytem default' creado exitosamente con contraseña hasheada"
+    else
+      echo "⚠️ Falló la creación con hash. Intentando con contraseña sin encriptar..."
+      
+      /usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -e "
+        INSERT INTO Super (
+          name, username, password, code_country, whatsapp_personal, 
+          email_personal, byometric_key, whatsapp_attention_client, 
+          email_contact, cretedAt, updatedAt, last_otp_request_at, 
+          otp_request_count, password_reset_expires, password_reset_otp
+        ) VALUES (
+          'Sytem default', 'Sytem default', '$PASSWORD', 
+          '', '', '', '', '', '', 
+          CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), NULL, 
+          0, NULL, NULL
+        );" 2>/dev/null
+      
+      USER_EXISTS_RETRY=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -sN -e "SELECT COUNT(*) FROM Super WHERE username='Sytem default';" 2>/dev/null || echo "0")
+      if [ "$USER_EXISTS_RETRY" != "0" ]; then
+        echo "✅ Usuario 'Sytem default' creado exitosamente (sin hash)"
+      else
+        echo "❌ No se pudo crear el usuario 'Sytem default'. Continuando de todas formas..."
+      fi
+    fi
+  else
+    echo "✅ Usuario 'Sytem default' ya existe en la tabla Super."
+  fi
+}
+# Ejecutar verificación de usuario antes de continuar
+ensure_system_default_user
 # Obtener lista de clientes activos
 CLIENT_DATA=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -e "SELECT id, url_db FROM Client WHERE db_status = 'ACTIVE' AND url_db IS NOT NULL;" --batch --skip-column-names)
 

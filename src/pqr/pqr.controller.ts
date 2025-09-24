@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query, ValidationPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query, ValidationPipe, ConflictException } from '@nestjs/common';
 import { PqrService } from './pqr.service';
 import { CreatePqrDto } from './dto/create-pqr.dto';
 import { UpdatePqrDto } from './dto/update-pqr.dto';
@@ -25,7 +25,6 @@ export class PqrController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @UseGuards(SuperAdminGuard)
   @RequirePermissions({
     resource: RESOURCE_KEY,
     action: ACTIONS.CREATE,
@@ -35,6 +34,9 @@ export class PqrController {
     createPqrDto.id_client = req.user.clientId;
     createPqrDto.id_user_client = req.user.userId;
     const response = await this.pqrService.create(createPqrDto);
+    if (response["status"] === 409) {
+      throw new ConflictException(response["message"])
+    }
     return response;
   }
 

@@ -34,7 +34,6 @@ export class EventService {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       const response = await tenantDb.event.findMany();
-      console.log(response)
       if (response.length === 0) {
         return { message: 'No events found', status: 404 };
       }

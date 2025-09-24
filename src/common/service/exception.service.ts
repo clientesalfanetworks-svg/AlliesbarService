@@ -13,10 +13,10 @@ export class ExceptionService {
       
       // Handle barcode unique constraint
       if (target.includes('barcode') || target === 'Bottle_barcode_key' || target === 'barcode') {
-        const barcode = fieldValues.barcode || 'proporcionado';
+        const barcode = fieldValues.barcode || 'provided';
         this.logger.error(`Error: El código de barras ${barcode} ya existe en el sistema`);
         return {
-          message: `El código de barras ${barcode} ya existe en el sistema`,
+          message: `The barcode ${barcode} already exists in the system`,
           status: 409, // Conflict
           error: 'Unique constraint violation'
         };

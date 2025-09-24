@@ -51,7 +51,6 @@ export class EventController {
   async create(@Body() createEventDto: CreateEventDto, @Req() req) {
     const userId = req.user.userId;
     createEventDto.id_user = parseInt(userId)
-    console.log(createEventDto)
     const response = await this.eventService.create(createEventDto, req.user.clientId);
     if (response?.status === 404) throw new NotFoundException(response.message);
     if (response?.status === 409) throw new ConflictException(response.message);

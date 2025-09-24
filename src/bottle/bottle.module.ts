@@ -29,5 +29,8 @@ import { BottleImportProcessor } from './service/bottle-import.processor';
     BottleFinderService,
     BottleImportProcessor
   ],
+  exports: [
+    BottleService
+  ]
 })
 export class BottleModule { }

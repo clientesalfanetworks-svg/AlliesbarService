@@ -4,18 +4,66 @@ import { CreatePqrDto } from './dto/create-pqr.dto';
 import { UpdatePqrDto } from './dto/update-pqr.dto';
 import { PaginatedPqrQueryDto } from './dto/filter-pqr.dto';
 import { PaginationPqrService } from 'src/common/service/pagination/super-admin/pqr/paginate-pqr.service';
+import { BottleService } from 'src/bottle/bottle.service';
+import { PqrStatus } from '@prisma/client';
+import { SuperUserService } from 'src/super-user/super-user.service';
 
 @Injectable()
 export class PqrService {
-  constructor(private readonly prisma: PrismaService, private readonly paginationPqrService: PaginationPqrService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paginationPqrService: PaginationPqrService,
+    private readonly bottleService: BottleService,
+    private readonly superService: SuperUserService
+  ) { }
 
   async create(createPqrDto: CreatePqrDto) {
-    const response = await this.prisma.pQR.create({
-      data: {
-        ...createPqrDto,
-      },
-    });
-    return response;
+
+    try {
+
+      const username = await this.superService.findUsername("Sytem default")
+      const bottleCreate = await this.bottleService.create({
+        name: createPqrDto.bottle_name,
+        type: createPqrDto.bottle_type,
+        brand: createPqrDto.bottle_brand,
+        cost: 0,
+        color: createPqrDto.bottle_color,
+        category: createPqrDto.bottle_category,
+        milliliters: createPqrDto.bottle_volume_ml,
+        height: createPqrDto.bottle_height_cm || 0,
+        countryOfOrigin: createPqrDto.bottle_country,
+        manufacture: createPqrDto.bottle_manufacture,
+        barcode: createPqrDto.upc,
+        container: "",
+        retailPrice: createPqrDto.bottle_retail_price,
+        id_super: username?.id || 0,
+      })
+
+      if(bottleCreate["status"] !== 200){
+        return bottleCreate
+      }
+      const response = await this.prisma.pQR.create({
+        data: {
+          ...createPqrDto,
+          status: PqrStatus.APPROVED
+        },
+      });
+      return response;
+    } catch (error) {
+      console.error(error)
+      if (error.code === 'P2002') {
+        return {
+          statusCode: 400,
+          message: 'Ya existe una solicitud de registro con este correo electrónico.',
+        };
+      } else if (error.code === 'P2025') {
+        return {
+          statusCode: 404,
+          message: 'Cliente o usuario no encontrado.',
+        };
+      }
+      throw error;
+    }
   }
 
   async findAll() {
@@ -25,7 +73,7 @@ export class PqrService {
   async findOne(id: number) {
     return this.prisma.pQR.findUnique({
       where: { id },
-      include:{
+      include: {
         client: true
       }
     });

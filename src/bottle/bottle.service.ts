@@ -22,7 +22,7 @@ export class BottleService {
   /**
    * Crea una nueva botella en el catálogo maestro
    */
-  async create(createBottleDto: CreateBottleDto, photo: Express.Multer.File) {
+  async create(createBottleDto: CreateBottleDto, photo?: Express.Multer.File) {
     try {
       const newBottle = await this.prisma.bottle.create({
         data: {

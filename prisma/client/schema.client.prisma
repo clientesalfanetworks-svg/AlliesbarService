@@ -431,6 +431,7 @@ enum RoleScope {
 }
 
 enum TypeBottleClient {
+  SUPPLIES
   DARK_BEER
   RED_WINE
   TAMARIND_VODKA
@@ -454,6 +455,7 @@ enum TypeBottleClient {
 }
 
 enum CategoryBottleClient {
+  SUPPLIES
   WHISKEY
   WHISKY
   VODKA

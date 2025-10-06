@@ -237,9 +237,11 @@ enum CategoryBottle {
   FERNET
   CLERICOT
   CARAJILLO
+  SUPPLIES
 }
 
 enum TypeBottle {
+  SUPPLIES
   DARK_BEER
   RED_WINE
   TAMARIND_VODKA
@@ -267,4 +269,13 @@ enum DbStatus {
   SUSPENDED
   ARCHIVED
   PENDING
+}
+
+enum StatusInventory {
+  NEW
+  CHECK_OUT // Sacado del inventario
+  CHECK_IN // Devuelto al inventario
+  BROKEN
+  COURTESY
+  FINISHED
 }

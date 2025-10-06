@@ -20,7 +20,7 @@ import {
 import CreateInventoryDto from './dto/createInventory.dto';
 import { InventoryService } from './inventory.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
-import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { ReadInventoryDto } from './dto/readInventory.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -33,6 +33,8 @@ import { RoleAccessGuard } from 'src/auth/guard/role-acces.guard';
 import CheckoutInventoryDto from './dto/checkout-inventory.dto';
 import RestoreInventoryDto from './dto/restore-inventory.dto';
 import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
+import { CheckoutBottleService } from './service/checkout-bottle.service';
+import { DashboardService } from './service/dashboard.service';
 
 const RESOURCE_KEY: string = 'inventory';
 enum ACTIONS {
@@ -51,6 +53,8 @@ export class InventoryController {
   constructor(
     private readonly finderService: FinderInventoryService,
     private readonly inventoryService: InventoryService,
+    private readonly checkoutBottleService: CheckoutBottleService,
+    private readonly dashboardService: DashboardService
   ) { }
 
   @Post('create')
@@ -60,7 +64,21 @@ export class InventoryController {
     const userId = req.user.userId;
     return this.inventoryService.createInventoryBottle(data, clientId, userId);
   }
+  @Get('dashboard')
+  @ApiOperation({ summary: 'Get dashboard data for the current user and client' })
+  @ApiResponse({ status: 200, description: 'Dashboard data retrieved successfully' })
+  async getDashboardData(@Req() req) {
+    const { user } = req;
+    return this.dashboardService.getInventoryDashboardData(user.userId, user.clientId);
+  }
 
+  @Get('metrics')
+  @ApiOperation({ summary: 'Get additional metrics for the dashboard' })
+  @ApiResponse({ status: 200, description: 'Additional metrics retrieved successfully' })
+  async getAdditionalMetrics(@Req() req) {
+    const { user } = req;
+    return this.dashboardService.getAdditionalMetrics(user.userId, user.clientId);
+  }
   @Get('paginated')
   @ApiOperation({
     summary: 'Obtener inventario con paginación y filtros opcionales',
@@ -182,7 +200,7 @@ export class InventoryController {
   ) {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
-    return this.inventoryService.processCheckoutBottle(id, clientId, userId, body);
+    return this.checkoutBottleService.processCheckoutBottle(id, clientId, userId, body);
   }
 
   @Patch("restore/:id")

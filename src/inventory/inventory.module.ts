@@ -10,6 +10,8 @@ import { FinderInventoryService } from './service/finder.service';
 import { PaginationModule } from 'src/common/service/pagination/pagination.module';
 import { ImagesService } from 'src/images/images.service';
 import { NotificationClientService } from 'src/notification-client/notification-client.service';
+import { CheckoutBottleService } from './service/checkout-bottle.service';
+import { DashboardService } from './service/dashboard.service';
 
 @Module({
   imports: [CommonModule, PaginationModule],
@@ -23,6 +25,9 @@ import { NotificationClientService } from 'src/notification-client/notification-
     FinderInventoryService,
     ImagesService,
     NotificationClientService,
+    CheckoutBottleService,
+    DashboardService
+
   ],
 })
 export class InventoryModule {}

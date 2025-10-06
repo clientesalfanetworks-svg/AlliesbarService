@@ -44,7 +44,7 @@ export class StationController {
   constructor(
     private readonly stationService: StationService,
     private readonly paginateService: FinderStationService,
-  ) {}
+  ) { }
 
   @Post()
   @RequirePermissions({
@@ -196,9 +196,9 @@ export class StationController {
     action: ACTIONS.UPDATE,
   })
   async updateSettingsBottle(
+    @Body() data: UpdateSettingsBottleDto,
     @Req() req,
     @Param('id', ParseIntPipe) id: number,
-    @Body() data: UpdateSettingsBottleDto,
   ) {
     const clientId = req.user.clientId;
     const response = await this.stationService.updateSettingsStation(

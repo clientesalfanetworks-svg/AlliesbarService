@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { StationService } from './station.service';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
-import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { CreateStationDto } from './dto/station.dto';
 import { UpdateStationDTO } from './dto/update-station.dto';
 import { UpdateSettingsBottleDto } from './dto/update-setting.dto';
@@ -28,6 +28,7 @@ import {
   PaginatedStationQueryDto,
 } from './dto/filter-stations.dto';
 import { FinderStationService } from './service/FinderStation.service';
+import { StationCreateService } from './service/station-create.service';
 
 const RESOURCE_KEY = 'station';
 enum ACTIONS {
@@ -44,6 +45,7 @@ export class StationController {
   constructor(
     private readonly stationService: StationService,
     private readonly paginateService: FinderStationService,
+       private readonly stationCreateService: StationCreateService,
   ) { }
 
   @Post()
@@ -189,6 +191,18 @@ export class StationController {
       `Error processing paginated stations request: ${error.message}`,
     );
   }
+
+  @Get('create-status/:jobId')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
+  @ApiOperation({ summary: 'Consultar estado de creación de una estación' })
+  @ApiResponse({ status: 200, description: 'Retorna el estado del trabajo de creación' })
+  async getCreationStatus(@Param('jobId') jobId: string) {
+    return await this.stationCreateService.getCreationStatus(jobId);
+  }
+
 
   @Patch('settings/:id')
   @RequirePermissions({

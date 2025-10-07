@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
@@ -8,13 +9,20 @@ import { CreateStationDto } from './dto/station.dto';
 import { ExceptionService } from 'src/common/service/exception.service';
 import { UpdateStationDTO } from './dto/update-station.dto';
 import { UpdateSettingsBottleDto } from './dto/update-setting.dto';
+import { InjectQueue } from '@nestjs/bull';
+import { Queue } from 'bull';
 
 @Injectable()
 export class StationService {
+  private readonly logger = new Logger(StationService.name);
+
+  private creationProgress = new Map<string, any>();
+
   constructor(
     private readonly tenantPrisma: TenantPrismaService,
     private exepcionService: ExceptionService,
-  ) {}
+    @InjectQueue('station-create') private stationCreateQueue: Queue, // <-- inyectada
+  ) { }
 
   async findAllStations(clientId: number) {
     try {
@@ -135,7 +143,7 @@ export class StationService {
           );
         }
 
-       await tenantDb.bottleConfigStation.update({
+        await tenantDb.bottleConfigStation.update({
           where: {
             id: settingDto.id,
           },
@@ -174,7 +182,7 @@ export class StationService {
         throw new ConflictException('Station type already exists');
       }
 
-      // Create the station
+      // Create the station (no creamos aquí los bottleConfigStation)
       const newStation = await tenantDb.typeStation.create({
         data: {
           type: createStationDto.type,
@@ -185,26 +193,28 @@ export class StationService {
         },
       });
 
-      const availablesBottlesClient = await tenantDb.bottleClient.findMany();
+      // Encolar la creación de configuraciones por botella en background
+      const jobId = `create-station-${clientId}-${newStation.id}-${Date.now()}`;
+      await this.stationCreateQueue.add(
+        'create-station',
+        {
+          clientId,
+          userId,
+          stationId: newStation.id,
+          jobId,
+        },
+        {
+          jobId,
+          attempts: 3,
+          removeOnComplete: true,
+          removeOnFail: false,
+        },
+      );
 
-      for (const bottle of availablesBottlesClient) {
-        try {
-          await tenantDb.bottleConfigStation.create({
-            data: {
-              id_bottle_client: bottle.id,
-              id_type_station: newStation.id,
-            },
-          });
-        } catch (error: any) {
-          this.exepcionService.handleException(
-            error,
-            'create.configByBottle',
-            'station',
-          );
-        }
-      }
+      this.logger?.log?.(`Station creation enqueued (jobId: ${jobId})`);
 
-      return newStation;
+      // Devolver la estación creada y el jobId para seguimiento
+      return { station: newStation, jobId, status: 'PENDING' };
     } catch (error) {
       // Handle unique constraint violations and other errors
       return this.exepcionService.handleException(error, 'create', 'station');

@@ -295,15 +295,6 @@ export class BottleSyncService {
                 results.unchanged++;
               }
             }
-
-            if (processedBottle && !clientBottle) {
-              // Configurar estaciones para botellas nuevas
-              await this.createStationConfigsForNewBottle(
-                tenantDb,
-                processedBottle.id,
-                existingStations,
-              );
-            }
           } catch (bottleError) {
             this.logger.error(`Error al procesar botella ${globalBottle.id}: ${bottleError.message}`);
             results.failed++;
@@ -338,14 +329,5 @@ export class BottleSyncService {
       this.logger.error(`Error en sincronización para cliente ${clientId}: ${error.message}`);
       throw error;
     }
-  }
-
-  // Método existente para configurar estaciones
-  private async createStationConfigsForNewBottle(
-    tenantDb: any,
-    bottleId: number,
-    stations: { id: number }[],
-  ) {
-    // Tu código existente...
   }
 }

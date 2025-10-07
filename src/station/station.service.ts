@@ -135,7 +135,7 @@ export class StationService {
           );
         }
 
-        await tenantDb.bottleConfigStation.update({
+       await tenantDb.bottleConfigStation.update({
           where: {
             id: settingDto.id,
           },
@@ -144,7 +144,7 @@ export class StationService {
           },
         });
       }
-      return 'Update sucess';
+      return { message: 'Settings updated successfully', status: 200 };
     } catch (error) {
       console.error(
         `Error al obtener las configuraciones de las botellas en la estacion: ${error.message}`,

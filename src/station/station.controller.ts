@@ -207,6 +207,10 @@ export class StationController {
       data,
     );
 
+    if (response['status'] === 404) {
+      throw new NotFoundException(response['message']);
+    }
+
     return response;
   }
 

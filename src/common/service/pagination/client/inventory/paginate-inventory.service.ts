@@ -180,6 +180,22 @@ export class PaginationInventoryService {
       whereClause.status = filters.status;
     }
 
+    if (filters.statusCount) {
+      whereClause.bottle = {
+        Count: {
+          some: {
+            status: filters.statusCount
+          }
+        }
+      };
+    }
+
+    if (filters.category) {
+      whereClause.bottle = {
+        ...whereClause.bottle,
+        category: filters.category
+      };
+    }  
     if (filters.invoice_number) {
       whereClause.invoice_number = { contains: filters.invoice_number };
     }

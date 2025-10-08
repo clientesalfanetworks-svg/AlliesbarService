@@ -139,7 +139,7 @@ export class BottleController {
     const numberFields = ['milliliters', 'height', 'cost', 'retailPrice'];
     numberFields.forEach((field) => {
       if (formData[field]) {
-        const parsed = parseInt(formData[field]);
+        const parsed = parseFloat(formData[field]);
         if (isNaN(parsed)) {
           throw new BadRequestException(`${field} debe ser un número válido`);
         }

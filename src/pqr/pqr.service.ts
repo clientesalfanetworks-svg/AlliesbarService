@@ -38,16 +38,14 @@ export class PqrService {
         retailPrice: createPqrDto.bottle_retail_price,
         id_super: username?.id || 0,
       })
-
-      if(bottleCreate["status"] !== 200){
-        return bottleCreate
-      }
       const response = await this.prisma.pQR.create({
         data: {
           ...createPqrDto,
           status: PqrStatus.APPROVED
         },
       });
+
+      console.log("response:", response)
       return response;
     } catch (error) {
       console.error(error)
@@ -71,12 +69,20 @@ export class PqrService {
   }
 
   async findOne(id: number) {
-    return this.prisma.pQR.findUnique({
+    
+    const response = await  this.prisma.pQR.findUnique({
       where: { id },
       include: {
         client: true
       }
     });
+    if(!response) {
+      return {
+        message: `PQR con ID ${id} no encontrada`, status: 404
+      }
+    }
+    const bottleBarcode = await this.bottleService.findByBarcode(response.upc)
+    return {...response, bottle: bottleBarcode};
   }
 
   async update(id: number, updatePqrDto: UpdatePqrDto) {

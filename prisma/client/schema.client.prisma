@@ -135,9 +135,9 @@ model BottleClient {
   QRCode          String                @unique
   productionDate  DateTime?             @db.Date
   photo           String?
-  cost            Int?
+  cost            Float?
   container       String?
-  retailPrice     Int?
+  retailPrice     Float?
   id_user         Int
   global_id       Int                   @unique
   user            User                  @relation(fields: [id_user], references: [id])
@@ -407,8 +407,8 @@ enum StatusEvent {
 
 enum StatusInventory {
   NEW
-  CHECK_OUT // Sacado del inventario
-  CHECK_IN // Devuelto al inventario
+  CHECK_OUT
+  CHECK_IN
   BROKEN
   COURTESY
   FINISHED

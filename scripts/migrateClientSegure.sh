@@ -283,7 +283,7 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
             # Si no hay cambios peligrosos, ejecutar migración normal
             echo "🚀 Ejecutando migración segura..."
             if DATABASE_CLIENT_URL="$URL_DB" npx prisma db push \
-                --schema=./prisma/client/schema.client.prisma; then
+                 --schema=./prisma/client/schema.client.prisma --accept-data-loss; then
                 echo "✅ Cliente $CLIENT_ID migrado exitosamente"
 
                 # ---> NUEVO: Si no existe ninguna configuración, crear una por defecto

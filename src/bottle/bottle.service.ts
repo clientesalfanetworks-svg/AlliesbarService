@@ -154,16 +154,30 @@ export class BottleService {
     }
   }
 
+  async findByBarcode(barcode: string) {
+    try {
+      const response = await this.prisma.bottle.findUnique({
+        where: { barcode },
+      });
+      if (!response) {
+        return { message: `Botella con código de barras ${barcode} no encontrada`, status: 404 };
+      }
+      return response;
+    } catch (error) {
+      this.logger.error(`Error al obtener botella por código de barras: ${error.message}`);
+      throw error;
+    }
+  }
   /**
    * Actualiza una botella en el catálogo maestro
    */
-    async update(id: number, updateBottleDto: UpdateBottleDto, photo?: Express.Multer.File) {
+  async update(id: number, updateBottleDto: UpdateBottleDto, photo?: Express.Multer.File) {
     try {
       const existingBottle = await this.prisma.bottle.findUnique({ where: { id } });
       if (!existingBottle) {
         return { message: `Botella con ID ${id} no encontrada`, status: 404 };
       }
-  
+
       // Si viene foto, elimina la anterior y sube la nueva
       if (photo) {
         if (existingBottle.photo) {
@@ -175,12 +189,12 @@ export class BottleService {
         const imageUploadResult = await this.imagesService.handleUpload(photo, id, "bottles");
         updateBottleDto.photo = imageUploadResult.url;
       }
-  
+
       const updatedBottle = await this.prisma.bottle.update({
         where: { id },
         data: { ...updateBottleDto },
       });
-  
+
       await this.createBottleNotification(updatedBottle, true);
       return updatedBottle;
     } catch (error) {

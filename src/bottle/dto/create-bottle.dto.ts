@@ -63,7 +63,7 @@ export class CreateBottleDto {
 
 
     @ApiProperty({ example: 1000 })
-    @IsNumber()
+    @IsNumber({maxDecimalPlaces:2})
     cost: number;
 
     @ApiProperty({ example: 'Bottle' })
@@ -71,7 +71,7 @@ export class CreateBottleDto {
     container: string;
 
     @ApiProperty({ example: 1500 })
-    @IsNumber()
+    @IsNumber({ maxDecimalPlaces: 2 })
     retailPrice: number;
 
 

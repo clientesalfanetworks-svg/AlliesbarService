@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CategoryBottle } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsISO8601, IsNumber, IsOptional, IsString } from 'class-validator';
+import { StatusCount } from 'src/counter/enum/status';
 import { ActionType } from 'src/inventory-action/dto/create-action.dto';
 
 export class FilterInventoryDto {
@@ -40,6 +42,16 @@ export class FilterInventoryDto {
     @IsOptional()
     @IsString()
     invoice_number?: string;
+
+    @ApiPropertyOptional({ description: ' estado del contador', enum: StatusCount })
+    @IsOptional()
+    @IsEnum(StatusCount)
+    statusCount?: StatusCount
+
+    @ApiPropertyOptional({ description: 'categoria de botellas', enum: CategoryBottle })
+    @IsOptional()
+    @IsEnum(CategoryBottle)
+    category?: CategoryBottle;
 
     @ApiProperty({
         description: 'Activar/desactivar paginación',

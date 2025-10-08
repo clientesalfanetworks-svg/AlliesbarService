@@ -105,6 +105,8 @@ export class InventoryController {
         id_bottle: queryParams.id_bottle,
         id_station: queryParams.id_station,
         status: queryParams.status,
+        statusCount: queryParams.statusCount,
+        category: queryParams.category,
         discharge_date: queryParams.discharge_date,
         discharge_date_end: queryParams.discharge_date_end,
         search: queryParams.search?.trim(),

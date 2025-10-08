@@ -101,9 +101,9 @@ model Bottle {
   QRCode          String          @unique
   productionDate  DateTime?       @db.Date
   photo           String?
-  cost            Int?
+  cost            Float?
   container       String?
-  retailPrice     Int?
+  retailPrice     Float?
   cretedAt        DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   id_super        Int

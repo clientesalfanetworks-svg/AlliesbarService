@@ -10,6 +10,8 @@ import { PaginationClientSuperService } from './super-admin/client/pagination-cl
 import { PaginationStationService } from './client/station/paginate-station.service';
 import { PaginationEventService } from './client/event/pagiante-event.service';
 import { PaginationSuppliersService } from './client/suppliers/pagination-suppliers.service';
+import { LowStockService } from './client/inventory/low-stock.service';
+import { BottleLevelService } from './client/inventory/level-filter.service';
 @Module({
     providers: [
         PaginationService,
@@ -22,7 +24,9 @@ import { PaginationSuppliersService } from './client/suppliers/pagination-suppli
         PaginationClientSuperService,
         PaginationStationService,
         PaginationSuppliersService,
-        PaginationEventService
+        PaginationEventService,
+        LowStockService,
+        BottleLevelService
     ],
     exports: [
         PaginationService,

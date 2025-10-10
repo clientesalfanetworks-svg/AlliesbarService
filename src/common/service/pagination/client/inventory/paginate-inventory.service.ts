@@ -2,23 +2,33 @@ import { Injectable } from '@nestjs/common';
 import { PaginatedResponse } from '../../../interfaces/pagination-service';
 import { PaginationService } from '../../pagination.service';
 import { FilterInventoryDto } from 'src/inventory/dto/filter-inventory.dto';
+import { LowStockService } from './low-stock.service';
+import { BottleLevelService } from './level-filter.service'; 
 
 /**
  * Servicio específico para la paginación de inventario
  */
 @Injectable()
 export class PaginationInventoryService {
-  constructor(private readonly paginationService: PaginationService) { }
+  constructor(
+    private readonly paginationService: PaginationService,
+    private readonly lowStockService: LowStockService,
+    private readonly bottleLevelService: BottleLevelService,
+  ) { }
 
   /**
    * Pagina los registros de inventario con opciones específicas
    */
-  async paginateInventory<T>(options: {
+  async paginateInventory<T extends { bottle?: { milliliters?: number }; remainingML?: number }>(options: {
     prisma: any;
     page?: number;
     limit?: number;
     filters?: FilterInventoryDto;
     activatePaginated?: boolean;
+    lowStock?: boolean;
+    goodLevel?: boolean;
+    lowLevel?: boolean;
+    criticalLevel?: boolean;
   }): Promise<PaginatedResponse<T>> {
     try {
       const {
@@ -27,6 +37,10 @@ export class PaginationInventoryService {
         limit = 10,
         filters,
         activatePaginated = true,
+        lowStock = false,
+        goodLevel = false,
+        lowLevel = false,
+        criticalLevel = false,
       } = options;
 
       // Extraer activatePaginated del filtro si está definido
@@ -34,14 +48,37 @@ export class PaginationInventoryService {
         filters?.activatePaginated !== undefined
           ? filters.activatePaginated
           : activatePaginated;
-
-      // Usar el servicio genérico de paginación
-      return await this.paginationService.paginateEntity<T>({
+          
+      // Preparar los filtros modificados
+      const modifiedFilters = { ...filters };
+      
+      // Identificar si hay un filtro de nivel activo
+      const activeLevel = goodLevel ? 'good' : (lowLevel ? 'low' : (criticalLevel ? 'critical' : null));
+            
+      // Si lowStock está activado y hay una estación especificada, aplicar filtro de stock bajo
+      if (lowStock && filters?.id_station) {
+        // Obtener IDs de botellas con stock bajo para esta estación
+        const lowStockBottleIds = await this.lowStockService.getLowStockBottleIds(
+          prisma,
+          filters.id_station,
+          filters?.id_bottle
+        );
+        
+        if (lowStockBottleIds.length > 0) {
+          modifiedFilters.id_bottle_in = lowStockBottleIds;
+        } else {
+          // No hay botellas con stock bajo, forzamos resultados vacíos
+          modifiedFilters.id_bottle_in = [-1]; // Un ID que no existe
+        }
+      }
+      
+      // Usar el servicio genérico de paginación con los filtros modificados
+      let result = await this.paginationService.paginateEntity<T>({
         prisma,
         entity: 'inventory',
         page,
         limit,
-        filters,
+        filters: modifiedFilters,
         include: {
           bottle: true,
           station: true,
@@ -153,6 +190,31 @@ export class PaginationInventoryService {
         activatePaginated: finalActivatePaginated,
         buildWhereClause: (filters) => this.buildInventoryWhereClause(filters),
       });
+
+      // APLICAMOS EL FILTRO POR NIVEL DIRECTAMENTE
+      // Si hay filtro de nivel activo, filtrar los resultados por el porcentaje real de llenado
+      if (activeLevel && result.items && result.items.length > 0) {
+        result.items = this.bottleLevelService.filterItemsByLevel(result.items, activeLevel);
+        
+        // Filtrar páginas siguientes si existen
+        if (result.nextPages && result.nextPages.length > 0) {
+          const newNextPages: Array<{pageNumber: number; items: T[]}> = [];
+          for (const nextPage of result.nextPages) {
+            if (nextPage.items && nextPage.items.length > 0) {
+              const filteredNextItems = this.bottleLevelService.filterItemsByLevel(nextPage.items, activeLevel);
+              if (filteredNextItems.length > 0) {
+                newNextPages.push({
+                  ...nextPage,
+                  items: filteredNextItems
+                });
+              }
+            }
+          }
+          result.nextPages = newNextPages;
+        }
+      }
+
+      return result;
     } catch (error) {
       console.error('Error paginating inventory:', error);
       throw new Error(`Error paginating inventory: ${error.message}`);
@@ -167,9 +229,24 @@ export class PaginationInventoryService {
 
     if (!filters) return whereClause;
 
-    // Filtros básicos
+    // Filtros básicos - gestionar id_bottle que puede ser número o objeto con 'in'
     if (filters.id_bottle) {
-      whereClause.id_bottle = filters.id_bottle;
+      if (typeof filters.id_bottle === 'object' && 'in' in filters.id_bottle) {
+        // Si es un objeto con propiedad 'in' (array de IDs), usarlo directamente
+        whereClause.id_bottle = filters.id_bottle;
+      } else {
+        // Si es un número único
+        whereClause.id_bottle = filters.id_bottle;
+      }
+    }
+
+    if (filters.id_bottle_in) {
+      whereClause.id_bottle = { in: filters.id_bottle_in };
+    }
+
+    // Soporte para filtro de múltiples botellas
+    if (filters.id_bottle_in && Array.isArray(filters.id_bottle_in) && filters.id_bottle_in.length > 0) {
+      whereClause.id_bottle = { in: filters.id_bottle_in };
     }
 
     if (filters.id_station) {

@@ -90,6 +90,34 @@ export class InventoryController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
+  @ApiQuery({
+    name: 'lowStock',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
+  @ApiQuery({
+    name: 'goodLevel',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
+  @ApiQuery({
+    name: 'lowLevel',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
+  @ApiQuery({
+    name: 'criticalLevel',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
     @Req() req: any,
@@ -97,6 +125,14 @@ export class InventoryController {
     queryParams: PaginatedInventoryQueryDto,
     @Query('activatePaginated', new BooleanTransformPipe(true))
     activatePaginated: boolean,
+    @Query('lowStock', new BooleanTransformPipe(false))
+    lowStock: boolean,
+    @Query('goodLevel', new BooleanTransformPipe(false))
+    godlevel: boolean,
+    @Query('lowLevel', new BooleanTransformPipe(false))
+    lowLevel: boolean,
+    @Query('criticalLevel', new BooleanTransformPipe(false))
+    criticalLevel: boolean,
   ) {
     try {
       const clientId = req.user.clientId;
@@ -129,6 +165,10 @@ export class InventoryController {
         queryParams.limit || 10,
         filters,
         activatePaginated,
+        lowStock,
+        godlevel,
+        lowLevel,
+        criticalLevel
       );
     } catch (error) {
       console.error('Error in paginated inventory request:', error);

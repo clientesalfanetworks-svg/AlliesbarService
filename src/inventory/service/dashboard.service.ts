@@ -1,5 +1,4 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { StatusInventory } from "@prisma/client";
 import { TenantPrismaService } from "src/prisma/tenant-prisma.service";
 
 @Injectable()
@@ -32,6 +31,7 @@ export class DashboardService {
                     status: true,
                     current_cost: true,
                     id_station: true,
+                    id_bottle: true,
                     bottle: {
                         select: {
                             id: true,
@@ -59,6 +59,46 @@ export class DashboardService {
                 stationMap[station.id] = station.type;
             });
 
+            // 3.1 Obtener configuraciones de stock mínimo para cada botella y estación
+            const bottleStationConfigs = await tenantDb.bottleConfigStation.findMany({
+                where: {min_stock: { not: 0 }},
+                select: {
+                    id_bottle_client: true,
+                    id_type_station: true,
+                    min_stock: true
+                }
+            });
+
+            // Crear un mapa para acceso rápido a las configuraciones
+            const minStockMap = {};
+            bottleStationConfigs.forEach(config => {
+                const key = `${config.id_bottle_client}-${config.id_type_station}`;
+                // Guardamos exactamente el min_stock; no usar valor por defecto.
+                // Si no existe una entrada en este mapa, significa que NO hay configuración
+                // y debemos omitir esa combinación botella-estación.
+                minStockMap[key] = config.min_stock;
+            });
+
+            // 3.2 Contar botellas por tipo y estación para verificar stock bajo
+            const bottleStationStockMap = {};
+
+            // Inicializar contadores
+            stations.forEach(station => {
+                bottleStationStockMap[station.id] = {};
+            });
+
+            // Contar botellas por tipo y estación
+            allInventory.forEach(item => {
+                if (item.id_bottle && item.id_station &&
+                    ['NEW', 'CHECK_IN', 'CHECK_OUT'].includes(item.status)) {
+
+                    if (!bottleStationStockMap[item.id_station][item.id_bottle]) {
+                        bottleStationStockMap[item.id_station][item.id_bottle] = 0;
+                    }
+
+                    bottleStationStockMap[item.id_station][item.id_bottle]++;
+                }
+            });
             // 4. Clasificar inventario por categorías
             const categories = {
                 Liquor: {
@@ -90,12 +130,29 @@ export class DashboardService {
             // 5. Crear estructura para agrupar botellas por tipo (para statusDistribution)
             const bottleGroups = {};
 
-            // 6. Contar botellas por estación
-            const bottlesByStation: Record<string, number> = {};
+            // 6. Contar botellas por estación y botellas con stock bajo por estación
+            const bottlesByStation: {
+                [id_station: number]: {
+                    id_station: number;
+                    station: string;
+                    bottleCount: number;
+                    lowStockCount: number; // Nuevo campo para contar botellas con stock bajo
+                    // Campos nuevos para niveles por estación
+                    goodLevelCount?: number;
+                    lowLevelCount?: number;
+                    criticalLevelCount?: number;
+                    levelDistribution?: { name: string; value: number; percentage: number; color: string }[];
+                };
+            } = {};
 
             // Inicializar contador para todas las estaciones
             stations.forEach(station => {
-                bottlesByStation[station.type] = 0;
+                bottlesByStation[station.id] = {
+                    id_station: station.id,
+                    station: station.type,
+                    bottleCount: 0,
+                    lowStockCount: 0 // Inicializar contador de stock bajo
+                };
             });
 
             // 7. Procesar cada item del inventario
@@ -171,31 +228,173 @@ export class DashboardService {
                 }
 
                 // Contar botellas por estación
-                if (item.id_station) {
-                    const stationName = stationMap[item.id_station] || "Unknown";
-                    if (!bottlesByStation[stationName]) {
-                        bottlesByStation[stationName] = 0;
-                    }
-                    bottlesByStation[stationName]++;
+                if (item.id_station && bottlesByStation[item.id_station]) {
+                    bottlesByStation[item.id_station].bottleCount++;
                 }
             });
 
-            // Convertir el mapa de botellas por estación a formato de array para la respuesta
-            const stationInventory = Object.entries(bottlesByStation).map(([stationName, count]) => ({
-                station: stationName,
-                bottleCount: Number(count)
-            })).sort((a, b) => b.bottleCount - a.bottleCount); // Ordenar por cantidad descendente
+            // --- Agrupar por estación y botella para calcular niveles por estación ---
+            const stationBottleGroups: { [stationId: number]: { [bottleId: number]: { totalCapacity: number; remaining: number; count: number } } } = {};
+            allInventory.forEach(item => {
+                const sid = item.id_station;
+                const bid = item.bottle?.id;
+                if (!sid || !bid) return;
+                if (!stationBottleGroups[sid]) stationBottleGroups[sid] = {};
+                if (!stationBottleGroups[sid][bid]) stationBottleGroups[sid][bid] = { totalCapacity: 0, remaining: 0, count: 0 };
 
-            // 8. Calcular la distribución de estado (statusDistribution) exactamente como lo hace el frontend
+                const totalCapacity = item.bottle?.milliliters || 0;
+                const remaining = item.remainingML || 0;
+                stationBottleGroups[sid][bid].totalCapacity += totalCapacity;
+                stationBottleGroups[sid][bid].remaining += remaining;
+                stationBottleGroups[sid][bid].count += 1;
+            });
+
+            // Calcular niveles (Good / Low / Critical) por estación para BOTELLAS INDIVIDUALES
+            Object.keys(bottlesByStation).forEach(sidStr => {
+                const sid = Number(sidStr);
+                
+                // Inicializar contadores para esta estación
+                let good = 0, low = 0, critical = 0;
+                
+                // Filtrar el inventario para esta estación
+                const stationItems = allInventory.filter(item => item.id_station === sid);
+                const totalBottlesInStation = stationItems.length;
+                
+                // Contar botellas individuales por nivel
+                stationItems.forEach(item => {
+                    const bottleCapacity = Number(item.bottle?.milliliters || 0);
+                    const remaining = Number(item.remainingML || 0);
+                    
+                    // Evitar división por cero
+                    if (bottleCapacity <= 0) return;
+                    
+                    // Calcular porcentaje de llenado para cada botella individual
+                    const percentage = (remaining / bottleCapacity) * 100;
+                    
+                    // Aplicar criterios de nivel
+                    if (percentage < 20) {
+                        critical++;
+                    } else if (percentage < 40) {
+                        low++;
+                    } else {
+                        good++;
+                    }
+                });
+                
+                // Actualizar los contadores de la estación
+                bottlesByStation[sid].goodLevelCount = good;
+                bottlesByStation[sid].lowLevelCount = low;
+                bottlesByStation[sid].criticalLevelCount = critical;
+                
+                // Calcular porcentajes basados en el total de botellas individuales
+                bottlesByStation[sid].levelDistribution = [
+                    {
+                        name: "Good level",
+                        value: good,
+                        percentage: totalBottlesInStation > 0 ? Math.round((good / totalBottlesInStation) * 100) : 0,
+                        color: "#10b981"
+                    },
+                    {
+                        name: "Low level",
+                        value: low,
+                        percentage: totalBottlesInStation > 0 ? Math.round((low / totalBottlesInStation) * 100) : 0,
+                        color: "#f59e0b"
+                    },
+                    {
+                        name: "Critical level",
+                        value: critical,
+                        percentage: totalBottlesInStation > 0 ? Math.round((critical / totalBottlesInStation) * 100) : 0,
+                        color: "#ef4444"
+                    }
+                ];
+            });
+
+            // 7.1 Verificar botellas con stock bajo según configuración
+            let totalLowStockItems = 0;
+
+            // Para cada estación y tipo de botella, verificar stock bajo
+            Object.keys(bottleStationStockMap).forEach(stationId => {
+                const stationIdNum = parseInt(stationId);
+                Object.keys(bottleStationStockMap[stationId]).forEach(bottleId => {
+                    const bottleIdNum = parseInt(bottleId);
+                    const currentStock = bottleStationStockMap[stationId][bottleId] || 0;
+                    const configKey = `${bottleIdNum}-${stationIdNum}`;
+                    // Sólo procesar si existe min_stock configurado para esta combinación
+                    if (!(configKey in minStockMap)) {
+                        return; // omitir combinación sin configuración
+                    }
+                    const minStock = minStockMap[configKey];
+                    // Si el stock actual es menor que el mínimo configurado
+                    if (currentStock <= minStock) {
+                        // Incrementar contador global
+                        totalLowStockItems++;
+
+                        // Incrementar contador por estación
+                        if (bottlesByStation[stationIdNum]) {
+                            bottlesByStation[stationIdNum].lowStockCount++;
+                        }
+
+                        // Determinar categoría de la botella para incrementar su contador
+                        const bottleItems = allInventory.filter(item =>
+                            item.id_bottle === bottleIdNum && item.id_station === stationIdNum);
+
+                        if (bottleItems.length > 0) {
+                            const item = bottleItems[0];
+                            let category = "Supplies";
+
+                            const bottleCategory = item.bottle?.category?.toUpperCase() || "";
+                            const bottleType = item.bottle?.type?.toUpperCase() || "";
+
+                            if (bottleCategory.includes("WINE") || bottleType.includes("WINE")) {
+                                category = "Wine";
+                            } else if (bottleCategory.includes("BEER") || bottleType.includes("BEER")) {
+                                category = "Beer";
+                            } else if (
+                                bottleCategory.includes("WHISKEY") ||
+                                bottleCategory.includes("VODKA") ||
+                                bottleCategory.includes("TEQUILA") ||
+                                bottleCategory.includes("GIN") ||
+                                bottleCategory.includes("RUM") ||
+                                bottleCategory.includes("LIQUOR") ||
+                                bottleType.includes("WHISKEY") ||
+                                bottleType.includes("VODKA") ||
+                                bottleType.includes("TEQUILA") ||
+                                bottleType.includes("GIN") ||
+                                bottleType.includes("RUM") ||
+                                bottleType.includes("LIQUOR")
+                            ) {
+                                category = "Liquor";
+                            }
+
+                            // Incrementar contador específico de la categoría
+                            categories[category].lowStockItems++;
+                        }
+                    }
+                });
+            });
+
+            // Convertir el mapa de botellas por estación a formato de array para la respuesta
+            const stationInventory = Object.values(bottlesByStation)
+                .sort((a, b) => b.bottleCount - a.bottleCount); // Ordenar por cantidad descendente
+
+            // 8. Calcular la distribución de estado (statusDistribution) por cada BOTELLA INDIVIDUAL
             let goodLevelCount = 0;
             let lowLevelCount = 0;
             let criticalLevelCount = 0;
 
-            // Procesar cada grupo de botellas para determinar su estado
-            Object.values(bottleGroups).forEach(group => {
-                const { totalCapacity, remaining } = group as any;
-                const percentage = (remaining / totalCapacity) * 100;
-
+            // Procesar CADA BOTELLA INDIVIDUALMENTE en lugar de por grupos
+            allInventory.forEach(item => {
+                // Evitar botellas sin capacidad o sin datos
+                const bottleCapacity = Number(item.bottle?.milliliters || 0);
+                const remaining = Number(item.remainingML || 0);
+                
+                // Evitar división por cero
+                if (bottleCapacity <= 0) return;
+                
+                // Calcular porcentaje de llenado para cada botella individual
+                const percentage = (remaining / bottleCapacity) * 100;
+                
+                // Aplicar criterios de nivel
                 if (percentage < 20) {
                     criticalLevelCount++;
                 } else if (percentage < 40) {
@@ -205,14 +404,14 @@ export class DashboardService {
                 }
             });
 
-            // Crear el objeto statusDistribution igual que en el frontend
+            // Crear el objeto statusDistribution mostrando el conteo TOTAL de botellas por nivel
             const statusDistribution = [
                 {
                     name: "Good level",
                     value: goodLevelCount,
                     bottles: goodLevelCount,
                     percentage: goodLevelCount > 0 ?
-                        Math.round((goodLevelCount / Object.keys(bottleGroups).length) * 100) : 0,
+                        Math.round((goodLevelCount / allInventory.length) * 100) : 0,
                     color: "#10b981" // Verde
                 },
                 {
@@ -220,7 +419,7 @@ export class DashboardService {
                     value: lowLevelCount,
                     bottles: lowLevelCount,
                     percentage: lowLevelCount > 0 ?
-                        Math.round((lowLevelCount / Object.keys(bottleGroups).length) * 100) : 0,
+                        Math.round((lowLevelCount / allInventory.length) * 100) : 0,
                     color: "#f59e0b" // Ámbar
                 },
                 {
@@ -228,7 +427,7 @@ export class DashboardService {
                     value: criticalLevelCount,
                     bottles: criticalLevelCount,
                     percentage: criticalLevelCount > 0 ?
-                        Math.round((criticalLevelCount / Object.keys(bottleGroups).length) * 100) : 0,
+                        Math.round((criticalLevelCount / allInventory.length) * 100) : 0,
                     color: "#ef4444" // Rojo
                 }
             ];
@@ -253,7 +452,8 @@ export class DashboardService {
                     totalItems,
                     stationCount,
                     totalCategories: Object.keys(categories).length,
-                    currentCost: Math.round(totalCurrentCost)
+                    currentCost: Math.round(totalCurrentCost),
+                    totalLowStockItems
                 },
                 statusDistribution,
                 categories: {
@@ -278,7 +478,7 @@ export class DashboardService {
                         currentCost: categories.Supplies.currentCost
                     }
                 },
-                stationInventory,
+                stationInventory, // Ahora incluye lowStockCount para cada estación
             };
         } catch (error) {
             this.logger.error(`Error al obtener datos del dashboard: ${error.message}`, error.stack);

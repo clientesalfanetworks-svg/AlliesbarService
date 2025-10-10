@@ -22,7 +22,11 @@ export class FinderInventoryService {
         page: number = 1,
         limit: number = 10,
         filters: FilterInventoryDto = {},
-        activatePaginated: boolean = true
+        activatePaginated: boolean = true,
+        lowStock: boolean = false,
+        goodLevel: boolean = false,
+        lowLevel: boolean = false,
+        criticalLevel: boolean = false
     ): Promise<PaginatedResponse<any>> {
         try {
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -33,7 +37,11 @@ export class FinderInventoryService {
                 page,
                 limit,
                 filters,
-                activatePaginated
+                activatePaginated,
+                lowStock,
+                goodLevel,
+                lowLevel,
+                criticalLevel
             });
 
             // Transformar los QR codes a base64 para todos los items

@@ -180,10 +180,10 @@ export class CheckoutBottleService {
                 select: { min_stock: true },
             });
 
-            const minStock = stationConfig?.min_stock || 5;
+            const minStock = stationConfig?.min_stock || 0;
 
             // 5. Si el stock actual está por debajo del mínimo configurado
-            if (currentStock < minStock) {
+            if (currentStock <= minStock) {
                 const actionMessages = {
                     [ActionType.BROKEN]: 'broken',
                     [ActionType.COURTESY]: 'given as courtesy',
@@ -222,10 +222,6 @@ export class CheckoutBottleService {
 
                         await this.notificationService.create(notificationData, clientId);
 
-                        console.log(
-                            `Low stock notification created: ${bottle.name} at ${station.type} ` +
-                            `(${currentStock}/${minStock})`,
-                        );
                     } catch (notificationError) {
                         console.error(
                             `Error creating low stock notification: ${notificationError.message}`,

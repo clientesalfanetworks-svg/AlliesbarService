@@ -91,7 +91,12 @@ export class DashboardService {
             allInventory.forEach(item => {
                 if (item.id_bottle && item.id_station &&
                     ['NEW', 'CHECK_IN', 'CHECK_OUT'].includes(item.status)) {
-
+                    
+                    // Verificar que la estación exista en el mapa
+                    if (!bottleStationStockMap[item.id_station]) {
+                        bottleStationStockMap[item.id_station] = {};
+                    }
+                    
                     if (!bottleStationStockMap[item.id_station][item.id_bottle]) {
                         bottleStationStockMap[item.id_station][item.id_bottle] = 0;
                     }
@@ -99,6 +104,7 @@ export class DashboardService {
                     bottleStationStockMap[item.id_station][item.id_bottle]++;
                 }
             });
+
             // 4. Clasificar inventario por categorías
             const categories = {
                 Liquor: {

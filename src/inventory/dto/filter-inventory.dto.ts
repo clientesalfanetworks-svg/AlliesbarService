@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CategoryBottle } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsISO8601, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, IsISO8601, IsNumber, IsOptional, IsString, IsArray } from 'class-validator';
 import { StatusCount } from 'src/counter/enum/status';
 import { ActionType } from 'src/inventory-action/dto/create-action.dto';
 
@@ -11,6 +11,12 @@ export class FilterInventoryDto {
     @IsNumber()
     @Type(() => Number)
     id_bottle?: number;
+
+    @IsOptional()
+    @IsArray()
+    @IsNumber({}, { each: true })
+    @Type(() => Number)
+    id_bottle_in?: number[];
 
     @ApiPropertyOptional({ description: 'ID de la estación', example: 1 })
     @IsOptional()
@@ -62,6 +68,26 @@ export class FilterInventoryDto {
     @IsBoolean()
     activatePaginated?: boolean;
 
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    lowStock?: boolean;
+
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    lowLevel?: boolean;
+
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    goodLevel?: boolean;
+
+
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    criticalLevel?: boolean;
 }
 
 export class PaginatedInventoryQueryDto extends FilterInventoryDto {

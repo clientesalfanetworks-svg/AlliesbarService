@@ -37,6 +37,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         select: {
           id: true,
           db_status: true,
+          db_name: true,
         },
       });
 
@@ -51,6 +52,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         name: payload.name,
         role: payload.role,
         clientId: payload.clientId,
+        db_name: client.db_name,
         roles: payload.roles,
       };
     } catch (error) {

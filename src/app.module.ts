@@ -31,6 +31,7 @@ import { BullModule } from '@nestjs/bull';
 import { EventModule } from './event/event.module';
 import { ConfigurationModule } from './configuration/configuration.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
+import { ChatBotModule } from './chat-bot/chat-bot.module';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { SuppliersModule } from './suppliers/suppliers.module';
     EventModule,
     ConfigurationModule,
     SuppliersModule,
+    ChatBotModule,
   ],
   providers: [
     QrcodeService,

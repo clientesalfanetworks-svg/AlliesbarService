@@ -89,7 +89,6 @@ export class PaginationCocktailService {
     if (filters.name) where.name = { startsWith: filters.name, mode: 'insensitive' };
     if (filters.category) where.category = filters.category;
     if (filters.status) where.status = filters.status;
-
     if (filters.isAlcoholic !== undefined) {
       // Accept booleans or string representations
       if (typeof filters.isAlcoholic === 'string') {

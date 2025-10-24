@@ -32,6 +32,9 @@ import { EventModule } from './event/event.module';
 import { ConfigurationModule } from './configuration/configuration.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { ChatBotModule } from './chat-bot/chat-bot.module';
+import { CocktailMenuModule } from './cocktail-menu/cocktail-menu.module';
+import { SuppliesModule } from './supplies/supplies.module';
+import { PointSaleModule } from './point-sale/point-sale.module';
 
 @Module({
   imports: [
@@ -71,6 +74,9 @@ import { ChatBotModule } from './chat-bot/chat-bot.module';
     ConfigurationModule,
     SuppliersModule,
     ChatBotModule,
+    CocktailMenuModule,
+    SuppliesModule,
+    PointSaleModule,
   ],
   providers: [
     QrcodeService,

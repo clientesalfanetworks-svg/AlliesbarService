@@ -44,9 +44,12 @@ model User {
 
   password_reset_otp     String?
   password_reset_expires DateTime?
-  otp_request_count      Int         @default(0)
+  otp_request_count      Int            @default(0)
   last_otp_request_at    DateTime?
   Suppliers              Suppliers[]
+  CocktailMenu           CocktailMenu[]
+  PointSale              PointSale[]
+  Supplies               Supplies[]
 }
 
 model UserRole {
@@ -121,30 +124,31 @@ model WebAuthnCredential {
 // }
 
 model BottleClient {
-  id              Int                   @id @default(autoincrement())
-  name            String
-  type            TypeBottleClient?
-  category        CategoryBottleClient?
-  brand           String?
-  color           ColorClient?
-  milliliters     Float?
-  height          Int?
-  countryOfOrigin String?
-  manufacture     String?
-  barcode         String?               @unique
-  QRCode          String                @unique
-  productionDate  DateTime?             @db.Date
-  photo           String?
-  cost            Float?
-  container       String?
-  retailPrice     Float?
-  id_user         Int
-  global_id       Int                   @unique
-  user            User                  @relation(fields: [id_user], references: [id])
-  Inventory       Inventory[]
-  BottleLabel     BottleLabel[]
-  Count           Count[]
-  configStation   BottleConfigStation[]
+  id                    Int                     @id @default(autoincrement())
+  name                  String
+  type                  TypeBottleClient?
+  category              CategoryBottleClient?
+  brand                 String?
+  color                 ColorClient?
+  milliliters           Float?
+  height                Int?
+  countryOfOrigin       String?
+  manufacture           String?
+  barcode               String?                 @unique
+  QRCode                String                  @unique
+  productionDate        DateTime?               @db.Date
+  photo                 String?
+  cost                  Float?
+  container             String?
+  retailPrice           Float?
+  id_user               Int
+  global_id             Int                     @unique
+  user                  User                    @relation(fields: [id_user], references: [id])
+  Inventory             Inventory[]
+  BottleLabel           BottleLabel[]
+  Count                 Count[]
+  configStation         BottleConfigStation[]
+  DetailtCocktailBottle DetailtCocktailBottle[]
 }
 
 model BottleLabel {
@@ -155,35 +159,36 @@ model BottleLabel {
 }
 
 model Inventory {
-  id              Int               @id @default(autoincrement())
-  id_bottle       Int
-  bottle          BottleClient      @relation(fields: [id_bottle], references: [id])
-  lastUseML       Float
-  remainingML     Float
-  status          StatusInventory
-  id_user         Int
-  user            User              @relation(fields: [id_user], references: [id])
-  sale_price      Int
-  discharge_date  DateTime          @db.Date
-  discharge_time  String
-  QRCode          String            @unique
-  reading_type    String
-  barcode         String            @unique
-  photo           String            @db.LongText
-  cost            Float
-  current_cost    Float
-  id_station      Int
-  id_supplier     Int?
-  supplier        Suppliers?        @relation(fields: [id_supplier], references: [id])
-  invoice_number  String?
-  createdAt       DateTime?         @default(now())
-  updatedAt       DateTime?         @updatedAt
-  station         TypeStation       @relation(fields: [id_station], references: [id])
-  inventoryLabel  InventoryLabel[]
-  BottlesStations BottlesStations[]
-  Low             Low[]
-  Sale            Sale[]
-  actions         InventoryAction[]
+  id                        Int                         @id @default(autoincrement())
+  id_bottle                 Int
+  bottle                    BottleClient                @relation(fields: [id_bottle], references: [id])
+  lastUseML                 Float
+  remainingML               Float
+  status                    StatusInventory
+  id_user                   Int
+  user                      User                        @relation(fields: [id_user], references: [id])
+  sale_price                Int
+  discharge_date            DateTime                    @db.Date
+  discharge_time            String
+  QRCode                    String                      @unique
+  reading_type              String
+  barcode                   String                      @unique
+  photo                     String                      @db.LongText
+  cost                      Float
+  current_cost              Float
+  id_station                Int
+  id_supplier               Int?
+  supplier                  Suppliers?                  @relation(fields: [id_supplier], references: [id])
+  invoice_number            String?
+  createdAt                 DateTime?                   @default(now())
+  updatedAt                 DateTime?                   @updatedAt
+  station                   TypeStation                 @relation(fields: [id_station], references: [id])
+  inventoryLabel            InventoryLabel[]
+  BottlesStations           BottlesStations[]
+  Low                       Low[]
+  Sale                      Sale[]
+  actions                   InventoryAction[]
+  DetailtPointSaleInventory DetailtPointSaleInventory[]
 }
 
 model InventoryAction {
@@ -223,6 +228,7 @@ model TypeStation {
   Sale            Sale[]
   actions         InventoryAction[]
   configBottles   BottleConfigStation[]
+  PointSale       PointSale[]
 }
 
 model BottleConfigStation {
@@ -381,6 +387,118 @@ model NotificationClient {
   message   String
   createdAt DateTime                 @default(now())
   status    StatusNotificationClient
+}
+
+model DetailtCocktailBottle {
+  id           Int          @id @default(autoincrement())
+  id_bottle    Int
+  bottle       BottleClient @relation(fields: [id_bottle], references: [id])
+  id_cocktail  Int
+  cocktailMenu CocktailMenu @relation(fields: [id_cocktail], references: [id])
+  amount_ml    Float
+}
+
+model Supplies {
+  id                      Int                       @id @default(autoincrement())
+  name                    String
+  type                    TypeSupplies
+  expiration_date         DateTime                  @db.Date
+  id_user                 Int
+  cretedAt                DateTime                  @default(now())
+  user                    User                      @relation(fields: [id_user], references: [id])
+  DetailtCocktailSupplies DetailtCocktailSupplies[]
+}
+
+model DetailtCocktailSupplies {
+  id           Int          @id @default(autoincrement())
+  id_supplies  Int
+  supplies     Supplies     @relation(fields: [id_supplies], references: [id])
+  id_cocktail  Int
+  cocktailMenu CocktailMenu @relation(fields: [id_cocktail], references: [id])
+}
+
+model CocktailMenu {
+  id                       Int                        @id @default(autoincrement())
+  name                     String
+  price_sale               Float
+  cost                     Float
+  photo                    String
+  isAlcoholic              Boolean
+  category                 CategoryCocktailMenu
+  status                   Status
+  id_user                  Int
+  cretedAt                 DateTime                   @default(now())
+  user                     User                       @relation(fields: [id_user], references: [id])
+  DetailtCocktailBottle    DetailtCocktailBottle[]
+  DetailtCocktailSupplies  DetailtCocktailSupplies[]
+  DetailtPointSaleCocktail DetailtPointSaleCocktail[]
+}
+
+model DetailtPointSaleInventory {
+  id            Int       @id @default(autoincrement())
+  id_point_sale Int
+  pointSale     PointSale @relation(fields: [id_point_sale], references: [id])
+  id_inventory  Int
+  inventory     Inventory @relation(fields: [id_inventory], references: [id])
+  quantity      Int       @default(1)
+}
+
+model DetailtPointSaleCocktail {
+  id            Int          @id @default(autoincrement())
+  id_point_sale Int
+  pointSale     PointSale    @relation(fields: [id_point_sale], references: [id])
+  id_cocktail   Int
+  cocktailMenu  CocktailMenu @relation(fields: [id_cocktail], references: [id])
+  quantity      Int          @default(1)
+}
+
+model PointSale {
+  id                        Int                         @id @default(autoincrement())
+  client                    String
+  payment_method            PaymentMethod
+  total                     Float
+  tax                       Float?
+  id_user                   Int
+  id_station                Int                         @default(1)
+  station                   TypeStation                 @relation(fields: [id_station], references: [id])
+  cretedAt                  DateTime                    @default(now())
+  user                      User                        @relation(fields: [id_user], references: [id])
+  DetailtPointSaleCocktail  DetailtPointSaleCocktail[]
+  DetailtPointSaleInventory DetailtPointSaleInventory[]
+}
+
+enum PaymentMethod {
+  CASH
+  CREDIT_CARD
+  DEBIT_CARD
+  MOBILE_PAYMENT
+  BANK_TRANSFER
+  CHECK
+  DIGITAL_WALLET
+}
+
+enum CategoryCocktailMenu {
+  CLASSIC
+  CONTEMPORARY
+  TIKI
+  MOCKTAIL
+  SEASONAL
+  FROZEN
+  SPARKLING
+  HOT
+  CRAFT
+}
+
+enum TypeSupplies {
+  GARNISHES
+  MIXERS
+  GLASSWARE
+  TOOLS
+  ICE
+  STRAWS
+  NAPKINS
+  COASTERS
+  OTHERS
 }
 
 enum StatusNotificationClient {

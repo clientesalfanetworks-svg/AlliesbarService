@@ -5,7 +5,7 @@ import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 
 @Controller('images')
 export class ImagesController {
-  constructor(private readonly imagesService: ImagesService) {}
+  constructor(private readonly imagesService: ImagesService) { }
   // Endpoint protegido para servir imágenes
   @Get('bottles/:filename')
   async getImage(
@@ -78,6 +78,31 @@ export class ImagesController {
       res.send(buffer);
     } catch (error) {
       res.status(404).json({ message: 'Imagen de cliente no encontrada' });
+    }
+  }
+
+  @Get('cocktails/:filename')
+  @UseGuards(JwtAuthGuard)
+  async getCocktailsImage(
+    @Param('filename') filename: string,
+    @Res() res: Response,
+    @Req() req,
+  ) {
+    try {
+      const { buffer, mimetype } = await this.imagesService.getImage(
+        filename,
+        'cocktails',
+      );
+
+      res.set({
+        'Content-Type': mimetype,
+        'Content-Length': buffer.length,
+        'Cache-Control': 'public, max-age=3600', // Cache por 1 hora
+      });
+
+      res.send(buffer);
+    } catch (error) {
+      res.status(404).json({ message: 'Imagen de cocktails no encontrada' });
     }
   }
 }

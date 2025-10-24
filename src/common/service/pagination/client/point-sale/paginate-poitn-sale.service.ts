@@ -114,6 +114,13 @@ export class PaginationPointSaleService {
             }
         }
 
+        if (filters.id_station !== undefined && filters.id_station !== null) {
+            const stationIdNum = Number(filters.id_station);
+            if (!isNaN(stationIdNum)) {
+                conditions.push({ id_station: stationIdNum });
+            }
+        }
+
         // Client name - case insensitive contains
         if (filters.client) {
             conditions.push({

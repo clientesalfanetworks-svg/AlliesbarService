@@ -113,6 +113,7 @@ export class PointSaleServiceCreateAndUpdate {
             total: totalToStore,
             tax,
             id_user: userId,
+            id_station: createPointSaleDto.id_station,
           },
         });
 
@@ -199,6 +200,27 @@ export class PointSaleServiceCreateAndUpdate {
       // detect whether client sent relation fields (presence vs undefined)
       const hasCocktails = 'cocktails' in (updatePointSaleDto as any);
       const hasInventories = 'inventories' in (updatePointSaleDto as any);
+
+      // Si solo se quiere actualizar el id_station, hazlo directo y retorna el registro actualizado
+      if ((updatePointSaleDto as any).id_station !== undefined && !hasCocktails && !hasInventories) {
+        const updated = await tenantDb.pointSale.update({
+          where: { id },
+          data: {
+            id_station: (updatePointSaleDto as any).id_station,
+            id_user: userId,
+          },
+          include: {
+            DetailtPointSaleCocktail: { include: { cocktailMenu: true } },
+            DetailtPointSaleInventory: { include: { inventory: { include: { bottle: true } } } },
+          },
+        });
+
+        return {
+          ...updated,
+          appliedBeverageTax: null,
+          computedSubtotal: Number(updated.total ?? 0) - Number(updated.tax ?? 0),
+        };
+      }
 
       // If user didn't provide any relation arrays, only apply scalar updates (unless they provided isTax)
       if (!hasCocktails && !hasInventories) {

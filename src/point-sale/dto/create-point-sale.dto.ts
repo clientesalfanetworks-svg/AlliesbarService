@@ -10,7 +10,6 @@ import {
     ValidateNested,
     ArrayMinSize,
     Min,
-    IsPositive,
     IsBoolean,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
@@ -87,4 +86,10 @@ export class CreatePointSaleDto {
     @IsOptional()
     @IsInt()
     id_user: number;
+
+    
+    @ApiPropertyOptional({ description: 'id station' })
+    @IsOptional()
+    @IsInt()
+    id_station: number;
 }

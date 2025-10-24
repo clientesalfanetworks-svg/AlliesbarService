@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PaginatedResponse } from 'src/common/service/interfaces/pagination-service';
 import { PaginationService } from '../../pagination.service';
 import { FilterPointSaleDto } from 'src/point-sale/dto/filter-point-sale-dto';
+import { stat } from 'fs';
 
 @Injectable()
 export class PaginationPointSaleService {
@@ -42,14 +43,35 @@ export class PaginationPointSaleService {
                 include: {
                     DetailtPointSaleCocktail: {
                         include: {
-                            cocktailMenu: true,
+                            cocktailMenu: {
+                                select: {
+                                    name: true,
+                                    price_sale: true,
+                                    cost: true,
+                                    photo: true,
+                                    isAlcoholic: true,
+                                    category: true,
+                                    status: true,
+                                }
+                            },
                         },
                     },
                     DetailtPointSaleInventory: {
                         include: {
                             inventory: {
-                                include: {
-                                    bottle: true,
+                                select: {
+                                    sale_price: true,
+                                    status: true,
+                                    remainingML: true,
+                                    id_station: true,
+                                    bottle: {
+                                        select: {
+                                            id: true,
+                                            name: true,
+                                            type: true,
+                                            category: true,
+                                        },
+                                    },
                                 },
                             },
                         },

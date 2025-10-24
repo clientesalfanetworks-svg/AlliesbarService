@@ -13,7 +13,7 @@ export class FinderPointService {
     private readonly tenantPrisma: TenantPrismaService,
     private readonly paginate: PaginationPointSaleService,
     private readonly exceptionService: ExceptionService,
-  ) {}
+  ) { }
 
   async findAllPaginated(
     clientId: number,
@@ -47,8 +47,41 @@ export class FinderPointService {
       const pointSale = await tenantDb.pointSale.findUnique({
         where: { id },
         include: {
-          DetailtPointSaleCocktail: { include: { cocktailMenu: true } },
-          DetailtPointSaleInventory: { include: { inventory: { include: { bottle: true } } } },
+          DetailtPointSaleCocktail: {
+            include: {
+              cocktailMenu: {
+                select: {
+                  name: true,
+                  price_sale: true,
+                  cost: true,
+                  photo: true,
+                  isAlcoholic: true,
+                  category: true,
+                  status: true,
+                }
+              }
+            }
+          },
+          DetailtPointSaleInventory: {
+            include: {
+              inventory: {
+                select: {
+                  sale_price: true,
+                  status: true,
+                  remainingML: true,
+                  id_station: true,
+                  bottle: {
+                    select: {
+                      id: true,
+                      name: true,
+                      type: true,
+                      category: true,
+                    },
+                  },
+                },
+              },
+            }
+          },
           user: { select: { id: true, name: true, email: true } },
         },
       });

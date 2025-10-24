@@ -228,6 +228,7 @@ model TypeStation {
   Sale            Sale[]
   actions         InventoryAction[]
   configBottles   BottleConfigStation[]
+  PointSale       PointSale[]
 }
 
 model BottleConfigStation {
@@ -458,6 +459,9 @@ model PointSale {
   total                     Float
   tax                       Float?
   id_user                   Int
+  id_station                Int                         @default(1)
+  station                   TypeStation                 @relation(fields: [id_station], references: [id])
+  cretedAt                  DateTime                    @default(now())
   user                      User                        @relation(fields: [id_user], references: [id])
   DetailtPointSaleCocktail  DetailtPointSaleCocktail[]
   DetailtPointSaleInventory DetailtPointSaleInventory[]

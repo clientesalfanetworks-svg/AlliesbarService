@@ -12,6 +12,9 @@ import { PaginationEventService } from './client/event/pagiante-event.service';
 import { PaginationSuppliersService } from './client/suppliers/pagination-suppliers.service';
 import { LowStockService } from './client/inventory/low-stock.service';
 import { BottleLevelService } from './client/inventory/level-filter.service';
+import { PaginationSuppliesService } from './client/supplies/pagination-supplies.service';
+import { PaginationCocktailService } from './client/cocktail-menu/pagination-cocktail.service';
+import { PaginationPointSaleService } from './client/point-sale/paginate-poitn-sale.service';
 @Module({
     providers: [
         PaginationService,
@@ -25,6 +28,9 @@ import { BottleLevelService } from './client/inventory/level-filter.service';
         PaginationStationService,
         PaginationSuppliersService,
         PaginationEventService,
+        PaginationSuppliesService,
+        PaginationCocktailService,
+        PaginationPointSaleService,
         LowStockService,
         BottleLevelService
     ],
@@ -38,7 +44,10 @@ import { BottleLevelService } from './client/inventory/level-filter.service';
         PaginationClientSuperService,
         PaginationStationService,
         PaginationSuppliersService,
-        PaginationEventService
+        PaginationEventService,
+        PaginationSuppliesService,
+        PaginationCocktailService,
+        PaginationPointSaleService
     ],
 })
 export class PaginationModule { }

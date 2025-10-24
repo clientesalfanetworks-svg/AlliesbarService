@@ -227,7 +227,7 @@ export class BottleSyncService {
                   countryOfOrigin: globalBottle.countryOfOrigin,
                   manufacture: globalBottle.manufacture,
                   barcode: globalBottle.barcode,
-                  QRCode: globalBottle.QRCode,
+                  QRCode: "",
                   productionDate: globalBottle.productionDate ? new Date(globalBottle.productionDate) : null,
                   photo: globalBottle.photo,
                   cost: globalBottle.cost ? parseFloat(globalBottle.cost.toString()) : 0,

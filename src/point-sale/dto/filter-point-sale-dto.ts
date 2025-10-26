@@ -60,6 +60,12 @@ export class FilterPointSaleDto {
   @IsInt()
   inventory_id?: number;
 
+  @ApiPropertyOptional({ description: 'Filter by station id present in the sale' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  id_station?: number;
+
   @ApiPropertyOptional({ description: 'Generic search (id or client)' })
   @IsOptional()
   @IsString()
@@ -77,15 +83,15 @@ export class FilterPointSaleDto {
 }
 
 export class PaginatedPointSaleQueryDto extends FilterPointSaleDto {
-    @ApiPropertyOptional({ description: 'Página actual', default: 1, minimum: 1 })
-    @IsOptional()
-    @IsNumber()
-    @Type(() => Number)
-    page?: number;
+  @ApiPropertyOptional({ description: 'Página actual', default: 1, minimum: 1 })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  page?: number;
 
-    @ApiPropertyOptional({ description: 'Elementos por página', default: 10, maximum: 50 })
-    @IsOptional()
-    @IsNumber()
-    @Type(() => Number)
-    limit?: number;
+  @ApiPropertyOptional({ description: 'Elementos por página', default: 10, maximum: 50 })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  limit?: number;
 }

@@ -90,7 +90,7 @@ export class PointSaleServiceCreateAndUpdate {
       let appliedBeverageTax: string | null = null; // e.g. '18%'
       if ((createPointSaleDto as any).isTax === true) {
         // read configuration only; do NOT create defaults here (migrations must ensure existence)
-        const config = await tenantDb.configuration.findFirst({ where: { id_user: userId }, orderBy: { id: 'desc' } });
+        const config = await tenantDb.configuration.findFirst();
         if (!config) {
           throw new NotFoundException('Configuration not found. Please ensure configuration exists (run migrations).');
         }

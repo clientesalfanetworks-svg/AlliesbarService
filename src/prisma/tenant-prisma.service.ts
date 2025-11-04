@@ -8,7 +8,7 @@ export class TenantPrismaService {
   private readonly logger = new Logger(TenantPrismaService.name);
   private tenantConnections = new Map();
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   /**
    * Obtiene la conexión a la base de datos de un cliente específico
@@ -56,10 +56,10 @@ export class TenantPrismaService {
 
     // Establecer conexión
     await tenantPrisma.$connect();
-    
+
     // Guardar en caché
     this.tenantConnections.set(clientId, tenantPrisma);
-    
+
     return tenantPrisma;
   }
 

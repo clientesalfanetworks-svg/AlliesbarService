@@ -72,7 +72,6 @@ export class ImagesController {
       res.set({
         'Content-Type': mimetype,
         'Content-Length': buffer.length,
-        'Cache-Control': 'public, max-age=3600', // Cache por 1 hora
       });
 
       res.send(buffer);

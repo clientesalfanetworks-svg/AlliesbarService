@@ -71,7 +71,6 @@ export class PermissionsService implements OnModuleInit {
   async createClientPermissions(codePermissions: Policy[], clientId: number) {
     try {
 
-
       try {
         const tenantDB = await this.tenantPrisma.getClientDbConnection(
           clientId

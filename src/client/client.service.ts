@@ -60,6 +60,13 @@ export class ClientService {
 
       if (logoFile) {
         const imageUploadResult = await this.imagesService.handleUpload(logoFile, client.id, "clients");
+        //Actulizar logo de cliente
+        await this.prisma.client.update({
+          where: { id: client.id },
+          data: {
+            logo: imageUploadResult.url
+          }
+        })
         logoUrl = imageUploadResult.url;
       }
 

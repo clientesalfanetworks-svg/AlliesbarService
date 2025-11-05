@@ -11,7 +11,7 @@ import {
  */
 @Injectable()
 export class PaginationStationService {
-  constructor(private readonly paginationService: PaginationService) {}
+  constructor(private readonly paginationService: PaginationService) { }
 
   /**
    * Pagina los registros de stations con opciones específicas
@@ -32,40 +32,60 @@ export class PaginationStationService {
         activatePaginated = true,
       } = options;
 
-      // Extraer activatePaginated del filtro si está definido
       const finalActivatePaginated =
         filters?.activatePaginated !== undefined
           ? filters.activatePaginated
           : activatePaginated;
 
-      // Usar el servicio genérico de paginación
+      // Construir el include dinámicamente
+      const includeClause: any = {
+        _count: {
+          select: {
+            inventories: {
+              where: {
+                OR: [
+                  { status: 'CHECK_OUT' },
+                  { status: 'CHECK_IN' },
+                  { status: 'NEW' },
+                ],
+              },
+            },
+          },
+        },
+      };
+
+      // Si se filtra por id_station, incluir los inventarios completos
+      if (filters?.id_station) {
+        includeClause.inventories = {
+          where: {
+            OR: [
+              { status: 'CHECK_OUT' },
+              { status: 'CHECK_IN' },
+              { status: 'NEW' },
+            ],
+          },
+          select: {
+            id: true,
+            remainingML: true,
+            status: true,
+            bottle: {
+              select: {
+                id: true,
+                name: true,
+                photo: true,
+              },
+            },
+          },
+        };
+      }
+
       return await this.paginationService.paginateEntity<T>({
         prisma,
         entity: 'typeStation',
         page,
         limit,
         filters,
-        include: {
-          _count: {
-            select: {
-              inventories: {
-                where: {
-                  OR: [
-                    {
-                      status: 'CHECK_OUT',
-                    },
-                    {
-                      status: 'CHECK_IN',
-                    },
-                    {
-                      status: 'NEW',
-                    },
-                  ],
-                },
-              },
-            },
-          },
-        },
+        include: includeClause,
         orderBy: {
           type: 'desc',
         },
@@ -128,22 +148,25 @@ export class PaginationStationService {
   }
 
   /**
-   * Construye la cláusula where para el satation compatible con MySQL
+   * Construye la cláusula where para el station compatible con MySQL
    */
   private buildStationWhereClause(filters?: FilterStationDto): any {
     const whereClause: any = {};
 
     if (!filters) return whereClause;
 
-    if (filters.isActive) {
+    if (filters.isActive !== undefined) {
       whereClause.is_active = filters.isActive;
     }
 
-    // Filtro de búsqueda - IMPORTANTE: cambio de sintaxis para MySQL
+    // Filtro por ID de estación
+    if (filters.id_station) {
+      whereClause.id = filters.id_station;
+    }
+
+    // Filtro de búsqueda
     if (filters.search && filters.search.trim() !== '') {
       const searchTerm = filters.search.trim();
-
-      // Alternativa: usar equals
       whereClause.OR = [{ type: { contains: searchTerm } }];
     }
 

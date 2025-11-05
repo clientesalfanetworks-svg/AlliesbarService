@@ -58,7 +58,7 @@ export class StationService {
     }
   }
 
-  async findOneStation(id: number, clientId: number) {
+  async findOneStation(id: number, clientId: number):Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
       const station = await tenantDb.typeStation.findUnique({

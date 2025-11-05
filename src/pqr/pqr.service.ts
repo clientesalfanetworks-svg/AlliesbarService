@@ -37,15 +37,20 @@ export class PqrService {
         container: "",
         retailPrice: createPqrDto.bottle_retail_price,
         id_super: username?.id || 0,
-      })
+      });
+
+      if(bottleCreate['status'] === 409){
+        return {
+          statusCode: 409,
+          message: bottleCreate['message'],
+        };
+      }
       const response = await this.prisma.pQR.create({
         data: {
           ...createPqrDto,
           status: PqrStatus.APPROVED
         },
       });
-
-      console.log("response:", response)
       return response;
     } catch (error) {
       console.error(error)

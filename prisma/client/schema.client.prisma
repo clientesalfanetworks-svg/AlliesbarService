@@ -254,6 +254,7 @@ model Event {
   location        String
   date            DateTime          @db.Date
   time            String
+  created_at      DateTime          @default(now())
   status          StatusEvent
   id_user         Int
   user            User              @relation(fields: [id_user], references: [id])

@@ -111,6 +111,7 @@ export class StationController {
       const filters: FilterStationDto = {
         isActive: isActive,
         search: queryParams.search?.trim(),
+        id_station: queryParams.id_station,
       };
 
       // Filtrar propiedades undefined

@@ -15,6 +15,12 @@ export class FilterStationDto {
     @IsBoolean()
     isActive?: boolean;
 
+    @ApiPropertyOptional({ description: 'Filtar por estacion', example: '1' })
+    @IsOptional()
+    @IsNumber()
+    @Type(() => Number)
+    id_station?: number;
+
 
     @ApiPropertyOptional({ description: 'Buscar por marca o categoría', example: 'Absolut' })
     @IsOptional()

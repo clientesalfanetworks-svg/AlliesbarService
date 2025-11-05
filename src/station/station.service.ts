@@ -254,6 +254,22 @@ export class StationService {
 
       dataToUpdate.id_user = userId;
 
+      if (updateStationDto.is_active === false) {
+        const activeInventories =
+          await tenantDb.bottleConfigStation.findMany({
+            where: {
+              id_type_station: id,
+              min_stock: { gt: 0 },
+            },
+          });
+        if (activeInventories.length > 0) {
+          return {
+            message: `Not able to deactivate station with active bottle configurations.`,
+            status: 400,
+          };
+        }
+      }
+
       const updatedStation = await tenantDb.typeStation.update({
         where: { id: id },
         data: dataToUpdate,

@@ -143,6 +143,8 @@ model BottleClient {
   retailPrice           Float?
   id_user               Int
   global_id             Int                     @unique
+  cretedAt              DateTime                @default(now())
+  last_synced           DateTime?
   user                  User                    @relation(fields: [id_user], references: [id])
   Inventory             Inventory[]
   BottleLabel           BottleLabel[]

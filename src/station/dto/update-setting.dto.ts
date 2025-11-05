@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, ValidateNested, IsInt, Min } from 'class-validator';
+import { IsArray, ValidateNested, IsInt, Min, IsOptional, IsBoolean } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class ItemDto {
@@ -30,4 +30,3 @@ export class UpdateSettingsBottleDto {
   @ApiProperty({ type: [ItemDto], description: 'Array de settings a actualizar' })
   data: ItemDto[];
 }
-// ...existing code...

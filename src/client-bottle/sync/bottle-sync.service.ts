@@ -235,6 +235,7 @@ export class BottleSyncService {
                   retailPrice: globalBottle.retailPrice ? parseFloat(globalBottle.retailPrice.toString()) : 0,
                   id_user: userId,
                   global_id: globalBottle.id,
+                  last_synced: new Date(),
                 },
               });
               

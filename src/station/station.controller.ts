@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -29,6 +30,7 @@ import {
 } from './dto/filter-stations.dto';
 import { FinderStationService } from './service/FinderStation.service';
 import { StationCreateService } from './service/station-create.service';
+import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 
 const RESOURCE_KEY = 'station';
 enum ACTIONS {
@@ -45,7 +47,7 @@ export class StationController {
   constructor(
     private readonly stationService: StationService,
     private readonly paginateService: FinderStationService,
-       private readonly stationCreateService: StationCreateService,
+    private readonly stationCreateService: StationCreateService,
   ) { }
 
   @Post()
@@ -90,17 +92,24 @@ export class StationController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
+  @ApiQuery({
+    name: 'isActive',
+    required: true,
+    type: Boolean,
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
     @Req() req: any,
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
-    queryParams: PaginatedStationQueryDto, // <-- use activatePaginated from here
+    queryParams: PaginatedStationQueryDto,
+    @Query('isActive', new BooleanTransformPipe(true))
+    isActive: boolean
   ) {
     try {
       const clientId = req.user.clientId;
       // Construir el objeto de filtros
       const filters: FilterStationDto = {
-        isActive: queryParams.isActive,
+        isActive: isActive,
         search: queryParams.search?.trim(),
       };
 
@@ -248,6 +257,8 @@ export class StationController {
     );
     if (response['status'] === 404) {
       throw new NotFoundException(response['message']);
+    } else if (response['status'] === 400) {
+      throw new BadRequestException(response['message']);
     }
     return response;
   }

@@ -19,6 +19,7 @@ export class PaginationClientBottleService {
     limit?: number;
     filters?: FilterClientBottleDto;
     activatePaginated?: boolean;
+    isInventory?: boolean;
   }): Promise<PaginatedResponse<T>> {
     try {
       const {
@@ -27,6 +28,7 @@ export class PaginationClientBottleService {
         limit = 10,
         filters,
         activatePaginated = true,
+        isInventory = false,
       } = options;
 
       const finalActivatePaginated =
@@ -43,7 +45,7 @@ export class PaginationClientBottleService {
         filters,
         orderBy: { id: 'desc' },
         activatePaginated: finalActivatePaginated,
-        buildWhereClause: (f) => this.buildClientBottleWhereClause(f),
+        buildWhereClause: (f) => this.buildClientBottleWhereClause(f, isInventory),
       });
 
       // attach QR data URLs to returned items (and nextPages)
@@ -112,7 +114,7 @@ export class PaginationClientBottleService {
     );
   }
 
-  private buildClientBottleWhereClause(filters?: FilterClientBottleDto): any {
+  private buildClientBottleWhereClause(filters?: FilterClientBottleDto, isInventory?: boolean): any {
     const where: any = {};
     if (!filters) return where;
 
@@ -124,13 +126,20 @@ export class PaginationClientBottleService {
     if ((filters as any).id_user) where.id_user = (filters as any).id_user;
     if (filters.barcode) where.barcode = filters.barcode;
 
+    // Filtro isInventory: solo botellas con inventarios
+    if (isInventory === true) {
+      where.Inventory = {
+        some: {}, // Al menos un inventario relacionado
+      };
+    }
+
     // Search: name, brand, barcode, global_id (as string)
     if (filters.search && filters.search.trim() !== '') {
       const s = filters.search.trim();
       const or: any[] = [
-        { name: { startsWith: s } },
-        { brand: { startsWith: s } },
-        { barcode: { startsWith: s } },
+        { name: { contains: s } },
+        { brand: { contains: s } },
+        { barcode: { contains: s } },
       ];
       // if search is numeric, also try matching global_id or id
       if (/^\d+$/.test(s)) {

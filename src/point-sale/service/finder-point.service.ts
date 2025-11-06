@@ -69,7 +69,12 @@ export class FinderPointService {
                   sale_price: true,
                   status: true,
                   remainingML: true,
-                  id_station: true,
+                  station: {
+                    select: {
+                      id: true,
+                      type: true,
+                    }
+                  },
                   bottle: {
                     select: {
                       id: true,

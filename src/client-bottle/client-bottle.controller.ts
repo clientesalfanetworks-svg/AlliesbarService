@@ -34,6 +34,7 @@ import { FinderClientBottleService } from './service/finder.service';
 import { LookupUpcDto } from './dto/lookup-upc.dto';
 import { PaginatedClientBottleQueryDto } from 'src/client-bottle/dto/filter-client-bottle.dto';
 import { FilterClientBottleDto } from 'src/client-bottle/dto/filter-client-bottle.dto';
+import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 
 @Controller('client-bottle')
 @UseGuards(JwtAuthGuard)
@@ -101,8 +102,17 @@ export class ClientBottleController {
     type: Boolean,
     description: 'Si es false devuelve todos los registros sin paginación (por defecto true)',
   })
+  @ApiQuery({
+    name: 'isIventory',
+    required: false,
+    type: Boolean,
+    description:
+      'Si es true devuelve solo las botellas que están en inventario del cliente (por defecto false)',
+  })
   async findPaginated(
     @Request() req,
+    @Query('isIventory', new BooleanTransformPipe(false))
+    isIventory: boolean,
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
     queryParams: PaginatedClientBottleQueryDto,
   ) {
@@ -128,7 +138,14 @@ export class ClientBottleController {
     const limit = queryParams.limit ?? 10;
     const activatePaginated = queryParams.activatePaginated ?? true;
 
-    return this.finderService.findClientBottlesPaginated(clientId, page, limit, filters, activatePaginated);
+    return this.finderService.findClientBottlesPaginated(
+      clientId,
+      page,
+      limit,
+      filters,
+      activatePaginated,
+      isIventory
+    );
   }
 
   @Get(':id')
@@ -201,7 +218,7 @@ export class ClientBottleController {
       options,
     );
   }
-  
+
   @Get('sync-status/:jobId')
   @RequirePermissions({
     resource: RESOURCE_KEY,

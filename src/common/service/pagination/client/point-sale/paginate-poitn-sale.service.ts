@@ -62,8 +62,13 @@ export class PaginationPointSaleService {
                                 select: {
                                     sale_price: true,
                                     status: true,
-                                    remainingML: true,
-                                    id_station: true,
+                                    remainingML: true, 
+                                    station: {
+                                        select: {
+                                            id: true,
+                                            type: true,
+                                        }
+                                    },
                                     bottle: {
                                         select: {
                                             id: true,

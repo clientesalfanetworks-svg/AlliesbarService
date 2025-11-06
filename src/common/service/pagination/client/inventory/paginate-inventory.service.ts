@@ -3,7 +3,7 @@ import { PaginatedResponse } from '../../../interfaces/pagination-service';
 import { PaginationService } from '../../pagination.service';
 import { FilterInventoryDto } from 'src/inventory/dto/filter-inventory.dto';
 import { LowStockService } from './low-stock.service';
-import { BottleLevelService } from './level-filter.service'; 
+import { BottleLevelService } from './level-filter.service';
 
 /**
  * Servicio específico para la paginación de inventario
@@ -48,13 +48,13 @@ export class PaginationInventoryService {
         filters?.activatePaginated !== undefined
           ? filters.activatePaginated
           : activatePaginated;
-          
+
       // Preparar los filtros modificados
       const modifiedFilters = { ...filters };
-      
+
       // Identificar si hay un filtro de nivel activo
       const activeLevel = goodLevel ? 'good' : (lowLevel ? 'low' : (criticalLevel ? 'critical' : null));
-            
+
       // Si lowStock está activado y hay una estación especificada, aplicar filtro de stock bajo
       if (lowStock && filters?.id_station) {
         // Obtener IDs de botellas con stock bajo para esta estación
@@ -63,7 +63,7 @@ export class PaginationInventoryService {
           filters.id_station,
           filters?.id_bottle
         );
-        
+
         if (lowStockBottleIds.length > 0) {
           modifiedFilters.id_bottle_in = lowStockBottleIds;
         } else {
@@ -71,7 +71,7 @@ export class PaginationInventoryService {
           modifiedFilters.id_bottle_in = [-1]; // Un ID que no existe
         }
       }
-      
+
       // Usar el servicio genérico de paginación con los filtros modificados
       let result = await this.paginationService.paginateEntity<T>({
         prisma,
@@ -195,10 +195,10 @@ export class PaginationInventoryService {
       // Si hay filtro de nivel activo, filtrar los resultados por el porcentaje real de llenado
       if (activeLevel && result.items && result.items.length > 0) {
         result.items = this.bottleLevelService.filterItemsByLevel(result.items, activeLevel);
-        
+
         // Filtrar páginas siguientes si existen
         if (result.nextPages && result.nextPages.length > 0) {
-          const newNextPages: Array<{pageNumber: number; items: T[]}> = [];
+          const newNextPages: Array<{ pageNumber: number; items: T[] }> = [];
           for (const nextPage of result.nextPages) {
             if (nextPage.items && nextPage.items.length > 0) {
               const filteredNextItems = this.bottleLevelService.filterItemsByLevel(nextPage.items, activeLevel);
@@ -272,7 +272,7 @@ export class PaginationInventoryService {
         ...whereClause.bottle,
         category: filters.category
       };
-    }  
+    }
     if (filters.invoice_number) {
       whereClause.invoice_number = { contains: filters.invoice_number };
     }
@@ -321,6 +321,8 @@ export class PaginationInventoryService {
         { bottle: { brand: { contains: searchTerm } } },
         { bottle: { name: { contains: searchTerm } } },
         { station: { type: { contains: searchTerm } } },
+        { QRCode: { contains: searchTerm } }
+
       ];
     }
 

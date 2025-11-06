@@ -298,6 +298,7 @@ export class FinderClientBottleService {
       limit = 10,
       filters?: FilterClientBottleDto,
       activatePaginated = true,
+      isInventory = false
     ): Promise<PaginatedResponse<any>> {
       try {
         this.logger.log(`Paginando BottleClient para tenant ${clientId} page=${page} limit=${limit}`);
@@ -308,6 +309,7 @@ export class FinderClientBottleService {
           limit,
           filters,
           activatePaginated,
+          isInventory
         });
         return result;
       } catch (err) {

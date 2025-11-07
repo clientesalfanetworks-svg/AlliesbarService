@@ -152,11 +152,6 @@ export class ClientController {
         delete createClientDto[key];
       }
     });
-    if (!createClientDto.password) {
-      createClientDto.password = Math.random().toString(36).slice(-8);
-    } else if (!createClientDto.username) {
-      createClientDto.username = createClientDto.name
-    }
 
     const superAdminId = req.user.sub;
     const result = await this.clientService.create(createClientDto, superAdminId, logoFile);

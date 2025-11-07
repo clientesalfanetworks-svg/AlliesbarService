@@ -39,11 +39,6 @@ export class CreateClientDto {
     @IsString()
     username: string;
 
-    @ApiProperty({ example: 'securepassword' })
-    @IsOptional()
-    @IsString()
-    password: string;
-
     @ApiProperty({ example: 'New York' })
     @IsNotEmpty()
     @IsString()
@@ -69,7 +64,13 @@ export class CreateClientDto {
     @IsDateString()
     date_payment: string;
 
-    @ApiProperty({example:`${Object.values(Status).join(' | ')}`})  
+    @ApiProperty({ example: `${Object.values(Status).join(' | ')}` })
     @IsOptional()
     statusClient?: Status;
+
+    @IsOptional()
+    stripe_customer_id?: string;
+
+    @IsOptional()
+    stripe_subscription_id?: string;
 }

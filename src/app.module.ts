@@ -35,6 +35,7 @@ import { ChatBotModule } from './chat-bot/chat-bot.module';
 import { CocktailMenuModule } from './cocktail-menu/cocktail-menu.module';
 import { SuppliesModule } from './supplies/supplies.module';
 import { PointSaleModule } from './point-sale/point-sale.module';
+import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -77,6 +78,7 @@ import { PointSaleModule } from './point-sale/point-sale.module';
     CocktailMenuModule,
     SuppliesModule,
     PointSaleModule,
+    PaymentsModule,
   ],
   providers: [
     QrcodeService,

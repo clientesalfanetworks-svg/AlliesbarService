@@ -33,7 +33,7 @@ model Super {
 
   password_reset_otp     String?
   password_reset_expires DateTime?
-  otp_request_count      Int        @default(0)
+  otp_request_count      Int       @default(0)
   last_otp_request_at    DateTime?
 }
 
@@ -111,22 +111,23 @@ model Bottle {
 }
 
 model Client {
-  id             Int       @id @default(autoincrement())
-  name           String
-  email          String    @unique
-  country_code   String
-  whatsapp       String    @unique
-  address        String
-  logo           String?   @db.LongText
-  username       String    @unique
-  password       String
-  license        String    @unique
-  validity_date  DateTime  @db.Date
-  validity_time  String
-  method_payment String
-  date_payment   DateTime  @db.Date
-  city           String
-  statusClient         Status? @default(ACTIVE)
+  id                     Int      @id @default(autoincrement())
+  name                   String
+  email                  String   @unique
+  country_code           String
+  whatsapp               String   @unique
+  address                String
+  logo                   String?  @db.LongText
+  username               String   @unique
+  license                String   @unique
+  validity_date          DateTime @db.Date
+  validity_time          String
+  method_payment         String
+  date_payment           DateTime @db.Date
+  city                   String
+  statusClient           Status?  @default(ACTIVE)
+  stripe_customer_id     String?  @unique
+  stripe_subscription_id String?  @unique
 
   url_db    String?   @unique
   db_name   String?   @unique

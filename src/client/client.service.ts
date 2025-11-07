@@ -28,7 +28,6 @@ export class ClientService {
       let logoUrl = createClientDto.logo || 'default-logo.png';
 
       const license = this.generateLicense(createClientDto.name);
-      const hashedPassword = await bcrypt.hash(createClientDto.password, 10);
 
       const client = await this.prisma.client.create({
         data: {
@@ -39,7 +38,6 @@ export class ClientService {
           address: createClientDto.address,
           logo: logoUrl,
           username: createClientDto.name,
-          password: hashedPassword,
           license,
           validity_date: new Date(createClientDto.validity_date),
           validity_time: createClientDto.validity_time || '23:59:59',
@@ -54,7 +52,7 @@ export class ClientService {
         },
       });
       // 3. Crear la base de datos del cliente
-      const connectionUrl = await this.databaseService.createClientDatabase(client.id, createClientDto.password);
+      const connectionUrl = await this.databaseService.createClientDatabase(client.id, `client-${client.id}`);
 
 
 

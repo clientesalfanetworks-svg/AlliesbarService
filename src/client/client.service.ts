@@ -43,6 +43,8 @@ export class ClientService {
           validity_time: createClientDto.validity_time || '23:59:59',
           method_payment: createClientDto.method_payment,
           date_payment: new Date(createClientDto.date_payment),
+          stripe_customer_id: createClientDto.stripe_customer_id,
+          stripe_subscription_id: createClientDto.stripe_subscription_id,
           city: createClientDto.city,
           db_status: 'PENDING',
           url_db: '',
@@ -52,9 +54,9 @@ export class ClientService {
         },
       });
       // 3. Crear la base de datos del cliente
-      const connectionUrl = await this.databaseService.createClientDatabase(client.id, `client-${client.id}`);
 
-
+      // incriptar contraseña para la base de datos
+      await this.databaseService.createClientDatabase(client.id, `client-${client.id}`);
 
       if (logoFile) {
         const imageUploadResult = await this.imagesService.handleUpload(logoFile, client.id, "clients");

@@ -68,9 +68,13 @@ export class CreateClientDto {
     @IsOptional()
     statusClient?: Status;
 
+    @ApiProperty({ required: false })
     @IsOptional()
+    @IsString()
     stripe_customer_id?: string;
 
+    @ApiProperty({ required: false })
     @IsOptional()
+    @IsString()
     stripe_subscription_id?: string;
 }

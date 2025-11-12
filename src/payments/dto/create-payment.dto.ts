@@ -62,15 +62,4 @@ export class CreatePaymentDto {
   @IsNotEmpty()
   @IsString()
   plan_type: 'monthly';
-
-  @ApiProperty({ 
-    description: 'Modo de pago: payment (único) o subscription (recurrente)', 
-    example: 'subscription', 
-    enum: ['payment', 'subscription'],
-    required: false,
-    default: 'subscription'
-  })
-  @IsOptional()
-  @IsEnum(['payment', 'subscription'])
-  payment_mode?: 'payment' | 'subscription';
 }

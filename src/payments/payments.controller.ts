@@ -10,6 +10,7 @@ import {
   RawBodyRequest,
   Req,
   BadRequestException,
+  Delete,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
@@ -47,5 +48,15 @@ export class PaymentsController {
       throw new BadRequestException('Missing raw body in request');
     }
     return this.paymentsService.handleStripeWebhook(signature, req.rawBody);
+  }
+
+  @Delete('subscription/cancel/:clientId')
+  cancelSubscription(@Param('clientId') clientId: number) {
+    return this.paymentsService.cancelSubscription(clientId);
+  }
+
+  @Post('subscription/reactivate/:clientId')
+  reactivateSubscription(@Param('clientId') clientId: number) {
+    return this.paymentsService.reactivateSubscription(clientId);
   }
 }

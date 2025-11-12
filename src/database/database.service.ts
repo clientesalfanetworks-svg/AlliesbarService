@@ -20,7 +20,7 @@ export class DatabaseService {
     private tenantPrisma: TenantPrismaService,
     private usersService: UsersService,
     private permissionsService: PermissionsService,
-    private mailService: MailService
+    private mailService: MailService,
   ) { }
 
   /**
@@ -162,7 +162,7 @@ FLUSH PRIVILEGES;
           }
         })
 
-        this.logger.log(`Base de datos ${dbName} creada exitosamente con usuario administrador`);
+        this.logger.log(`Base de datos ${dbName} creada exitosamente con usuario administrador ${client.email}`);
         await this.mailService.sendWelcomeEmail(client.email, client.name, password);
         return connectionUrl;
       } finally {

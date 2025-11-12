@@ -69,6 +69,7 @@ export class FinderPointService {
                   sale_price: true,
                   status: true,
                   remainingML: true,
+                  invoice_number:true,
                   station: {
                     select: {
                       id: true,

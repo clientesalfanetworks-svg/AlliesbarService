@@ -4,8 +4,9 @@ import Stripe from 'stripe';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { randomBytes } from 'crypto';
-import { Status } from '@prisma/client';
+import { DbStatus, Status } from '@prisma/client';
 import { ClientService } from '../client/client.service';
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class PaymentsService {
@@ -20,6 +21,7 @@ export class PaymentsService {
     private configService: ConfigService,
     private prisma: PrismaService,
     private clientService: ClientService,
+    private mailService: MailService,
   ) {
     const stripeSecretKey = this.configService.get<string>('STRIPE_SECRET_KEY');
     if (!stripeSecretKey) {
@@ -78,8 +80,8 @@ export class PaymentsService {
         customer_email: clientEmail,
         mode: 'subscription', // <-- SIEMPRE subscription
         line_items: [{ price: price.id, quantity: 1 }],
-        success_url: `${this.configService.get('FRONTEND_URL')}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${this.configService.get('FRONTEND_URL')}/payment/cancel`,
+        success_url: `${this.configService.get('FRONTEND_URL')}/payment?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${this.configService.get('FRONTEND_URL')}/payment?cancel`,
         metadata: {
           client_id: client_id?.toString() || 'NEW',
           plan_type,
@@ -133,8 +135,8 @@ export class PaymentsService {
         const validityTime = currentDate.toTimeString().split(' ')[0];
 
         const stripeCustomerId = session.customer as string;
-        const stripeSubscriptionId = typeof session.subscription === 'string' 
-          ? session.subscription 
+        const stripeSubscriptionId = typeof session.subscription === 'string'
+          ? session.subscription
           : session.subscription?.id || null;
 
         // Obtener el método de pago real
@@ -143,11 +145,11 @@ export class PaymentsService {
           const paymentIntentId = typeof session.payment_intent === 'string'
             ? session.payment_intent
             : session.payment_intent.id;
-          
+
           const paymentIntent = await this.stripe.paymentIntents.retrieve(paymentIntentId, {
             expand: ['payment_method'],
           });
-          
+
           if (paymentIntent.payment_method && typeof paymentIntent.payment_method !== 'string') {
             const pmType = paymentIntent.payment_method.type.toUpperCase();
             paymentMethod = pmType === 'CARD' ? 'CARD' : pmType;
@@ -197,7 +199,7 @@ export class PaymentsService {
               license,
               validity_date: validityDate,
               validity_time: validityTime,
-              method_payment: paymentMethod, // <-- Usar método real
+              method_payment: paymentMethod,
               date_payment: currentDate,
               statusClient: Status.ACTIVE,
               stripe_customer_id: stripeCustomerId,
@@ -248,9 +250,12 @@ export class PaymentsService {
       where: { id: clientId },
       data: {
         statusClient: Status.INACTIVE,
+        validity_date: new Date(),
+        validity_time: new Date().toTimeString().split(' ')[0],
       },
     });
 
+    await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
     this.logger.log(`Suscripción cancelada para cliente ${clientId}`);
 
     return {
@@ -339,6 +344,14 @@ export class PaymentsService {
       return;
     }
 
+    const isFirstInvoice = invoice.billing_reason === 'subscription_create';
+
+    if (isFirstInvoice) {
+      this.logger.log(`Primera factura para cliente ${client.id}. No se envía correo (ya recibió bienvenida).`);
+      return;
+    }
+
+    // Solo enviar correo si es una renovación
     const currentDate = new Date();
     const newValidityDate = new Date(currentDate.getTime() + 30 * 24 * 60 * 60 * 1000);
 
@@ -351,7 +364,21 @@ export class PaymentsService {
       },
     });
 
-    this.logger.log(`Suscripción renovada para cliente ${client.id} hasta ${newValidityDate}`);
+    // Enviar correo de renovación exitosa
+    const amount = (invoice.amount_paid || 0) / 100;
+    const currency = invoice.currency || 'usd';
+    const invoiceUrl = invoice.hosted_invoice_url || undefined;
+
+    await this.mailService.sendPaymentSucceededEmail(
+      client.email,
+      client.name,
+      amount,
+      currency,
+      newValidityDate,
+      invoiceUrl
+    );
+
+    this.logger.log(`Suscripción renovada para cliente ${client.id} hasta ${newValidityDate}. Correo enviado.`);
   }
 
   private async handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
@@ -385,10 +412,11 @@ export class PaymentsService {
       where: { id: client.id },
       data: {
         statusClient: Status.INACTIVE,
+        db_status: DbStatus.SUSPENDED,
         stripe_subscription_id: null,
       },
     });
-
+    await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
     this.logger.log(`Suscripción cancelada para cliente ${client.id}. Cliente desactivado.`);
   }
 
@@ -404,6 +432,7 @@ export class PaymentsService {
         where: { id: client.id },
         data: { statusClient: Status.INACTIVE },
       });
+      await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
     } else if (subscription.status === 'active') {
       await this.prisma.client.update({
         where: { id: client.id },

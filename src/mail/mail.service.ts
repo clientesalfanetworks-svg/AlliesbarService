@@ -1,10 +1,20 @@
 import { MailerService } from "@nestjs-modules/mailer";
 import { Injectable } from "@nestjs/common";
+import { WelcomeService } from "./service/welcome.service";
+import { LicenseService } from "./service/license.service";
+import { FailedPaymentService } from "./service/failed-payment.service";
+import { PaymentSucceededService } from "./service/payment-succeeded.service";
 
 @Injectable()
 export class MailService {
 
-  constructor(private mailerService: MailerService) { }
+  constructor(
+    private mailerService: MailerService,
+    private welcomeService: WelcomeService,
+    private licenseService: LicenseService,
+    private failedService: FailedPaymentService,
+    private paymentSucceededService: PaymentSucceededService
+  ) { }
 
   async sendUserConfirmation(otp: number, to: string, name: string) {
     try {
@@ -20,194 +30,28 @@ export class MailService {
   }
 
   async sendWelcomeEmail(email: string, name: string, password: string) {
-    try {
-      await this.mailerService.sendMail({
-        to: email,
-        subject: 'Welcome to Alliesbar',
-        html: this.buildWelcomeTemplate(name, email, password),
-      });
-    } catch (error) {
-      console.error('Error sending welcome email:', error);
-      throw error;
-    }
+    return this.welcomeService.sendWelcomeEmail(email, name, password);
   }
 
   async sendLicenseExpiredEmail(email: string, clientName: string, expiresAt?: Date) {
-    try {
-      await this.mailerService.sendMail({
-        to: email,
-        subject: `License expired — ${clientName}`,
-        html: this.buildLicenseExpiredTemplate(clientName, expiresAt),
-      });
-    } catch (error) {
-      console.error('Error sending license expired email:', error);
-      throw error;
-    }
+    return await this.licenseService.sendLicenseExpiredEmail(email, clientName, expiresAt);
   }
 
-  private buildWelcomeTemplate(name: string, email: string, password: string): string {
-    return `
-  <!DOCTYPE html>
-  <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Welcome to Alliesbar</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-    <style>
-      :root {
-        --gold: #eab308;
-        --gold-light: #fef9e7;
-        --navy: #0f3460;
-        --navy-dark: #0b2545;
-        --light: #ffffff;
-        --text-dark: #0f1724;
-        --muted: #6c757d;
-      }
-      body {
-        margin: 0;
-        font-family: 'Poppins', sans-serif;
-        background: #f4f7ff;
-        color: var(--text-dark);
-        -webkit-font-smoothing: antialiased;
-      }
-      .container {
-        max-width: 650px;
-        margin: 40px auto;
-        padding: 0;
-      }
-      .header {
-        background: linear-gradient(135deg, var(--navy), var(--navy-dark));
-        padding: 30px;
-        text-align: center;
-        border-radius: 16px 16px 0 0;
-      }
-      .logo {
-        margin: 0 auto 15px;
-        width: 80px;
-        height: 80px;
-      }
-      .welcome-text {
-        color: white;
-        font-size: 28px;
-        font-weight: 600;
-        margin: 0;
-      }
-      .card {
-        background: white;
-        border-radius: 0 0 16px 16px;
-        padding: 40px;
-        box-shadow: 0 10px 30px rgba(11,37,69,0.08);
-      }
-      .lead {
-        font-size: 17px;
-        line-height: 1.6;
-        color: #4b5563;
-        margin-bottom: 30px;
-      }
-      .credentials-box {
-        background: var(--gold-light);
-        border: 1px solid rgba(234,179,8,0.2);
-        border-radius: 12px;
-        padding: 25px;
-        margin: 30px 0;
-      }
-      .credential-item {
-        padding: 12px 0;
-        display: flex;
-        align-items: center;
-        border-bottom: 1px solid rgba(234,179,8,0.15);
-      }
-      .credential-item:last-child {
-        border-bottom: none;
-      }
-      .label {
-        flex: 0 0 100px;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .value {
-        flex: 1;
-        font-weight: 600;
-        color: var(--navy-dark);
-        font-size: 16px;
-      }
-      .button {
-        display: inline-block;
-        background: linear-gradient(90deg, var(--gold), #f59e0b);
-        color: white;
-        text-decoration: none;
-        padding: 14px 40px;
-        border-radius: 8px;
-        font-weight: 600;
-        margin-top: 10px;
-        transition: transform 0.2s;
-      }
-      .button:hover {
-        transform: translateY(-2px);
-      }
-      .footer {
-        text-align: center;
-        padding-top: 30px;
-        color: var(--muted);
-        font-size: 13px;
-        line-height: 1.5;
-      }
-      .highlight {
-        color: var(--navy);
-        font-weight: 500;
-      }
-      @media (max-width: 600px) {
-        .container { padding: 0 15px; margin: 20px auto; }
-        .header { padding: 25px 20px; }
-        .card { padding: 30px 20px; }
-        .credentials-box { padding: 20px 15px; }
-        .lead { font-size: 16px; }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="header">
-        <img src="https://dev.alliesbar.com/copa.ico" alt="Alliesbar Logo" class="logo" onerror="this.style.display='none'">
-        <h1 class="welcome-text">Welcome to Alliesbar!</h1>
-      </div>
-      
-      <div class="card">
-        <p class="lead">
-          Hello <span class="highlight">${name}</span>,<br>
-          Your Alliesbar account has been successfully created. We're excited to have you join us!
-        </p>
-        
-        <p>Please use the following credentials to log in to your account:</p>
-        
-        <div class="credentials-box">
-          <div class="credential-item">
-            <div class="label">Email:</div>
-            <div class="value">${email}</div>
-          </div>
-          <div class="credential-item">
-            <div class="label">Password:</div>
-            <div class="value">${password}</div>
-          </div>
-        </div>
-        
-        <p>For security reasons, we recommend changing your password after your first login.</p>
-        
-        <center>
-          <a href="https://alliesbar.com" class="button">Sign In to Alliesbar</a>
-        </center>
-        
-        <div class="footer">
-          <p>This is an automated email. Please do not reply.</p>
-          <p>If you need assistance, please contact your administrator.</p>
-          <p>&copy; ${new Date().getFullYear()} Alliesbar. All rights reserved.</p>
-        </div>
-      </div>
-    </div>
-  </body>
-  </html>
-  `;
+  async sendPaymentFailedEmail(email: string, clientName: string, attemptDate?: Date, retryDate?: Date) {
+    return this.failedService.sendPaymentFailedEmail(email, clientName, attemptDate, retryDate);
+  }
+
+  async sendPaymentSucceededEmail(
+    email: string,
+    clientName: string,
+    amount: number,
+    currency: string,
+    nextBillingDate: Date,
+    invoiceUrl?: string
+  ) {
+    return this.paymentSucceededService.sendPaymentSucceededEmail(
+      email, clientName, amount, currency, nextBillingDate, invoiceUrl
+    );
   }
 
   private buildTemplate(otp: number, name: string): string {
@@ -394,123 +238,5 @@ export class MailService {
                     
                 </body>
                 </html>`;
-  }
-
-  private buildLicenseExpiredTemplate(clientName: string, expiresAt?: Date): string {
-    const dateStr = expiresAt ? new Date(expiresAt).toLocaleString() : 'unknown';
-    return `
-  <!DOCTYPE html>
-  <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>License Expired</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-    <style>
-      :root{
-        --gold:#eab308;
-        --gold-light:#fef9e7;
-        --navy:#0f3460;
-        --navy-dark:#0b2545;
-        --light:#ffffff;
-        --text-dark:#0f1724;
-        --muted:#6c757d;
-      }
-      body{
-        margin:0;
-        font-family:'Poppins',sans-serif;
-        background:#f4f7ff;
-        color:var(--text-dark);
-        -webkit-font-smoothing:antialiased;
-      }
-      .container{
-        max-width:650px;
-        margin:36px auto;
-        padding:0;
-      }
-      .header{
-        background:linear-gradient(135deg,var(--navy),var(--navy-dark));
-        padding:26px;
-        text-align:center;
-        border-radius:12px 12px 0 0;
-      }
-      .logo{ width:72px; height:72px; margin:0 auto 8px; }
-      .title{ color:#fff; font-size:22px; margin:0; font-weight:600; }
-      .card{
-        background:var(--light);
-        border-radius:0 0 12px 12px;
-        padding:28px;
-        box-shadow:0 10px 30px rgba(11,37,69,0.06);
-      }
-      .lead{ font-size:16px; color:var(--muted); line-height:1.6; margin:0 0 18px; }
-      .info{
-        background:var(--gold-light);
-        border:1px solid rgba(234,179,8,0.12);
-        padding:16px;
-        border-radius:10px;
-        margin:18px 0;
-      }
-      .info strong{ color:var(--navy-dark); }
-      .button{
-        display:inline-block;
-        background:linear-gradient(90deg,var(--navy),var(--navy-dark));
-        color:var(--light);
-        text-decoration:none;
-        padding:12px 28px;
-        border-radius:8px;
-        font-weight:600;
-        margin-top:12px;
-      }
-      .footer{ margin-top:22px; color:var(--muted); font-size:13px; text-align:center; }
-      @media (max-width:600px){
-        .container{ padding:0 16px; margin:20px auto; }
-        .card{ padding:20px; }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="header">
-        <img src="https://dev.alliesbar.com/copa.ico" alt="Alliesbar" class="logo" />
-        <h1 class="title">License expired</h1>
-      </div>
-
-      <div class="card">
-        <p class="lead">
-          Hello,
-        </p>
-
-        <p class="lead">
-          The license for <strong>${clientName}</strong> has expired on <strong>${dateStr}</strong>.
-        </p>
-
-        <div class="info">
-          <p style="margin:0 0 6px;">
-            <strong>What this means:</strong>
-          </p>
-          <ul style="margin:8px 0 0 20px; color:var(--muted)">
-            <li>Access to premium features may be restricted.</li>
-            <li>Some integrations or scheduled tasks could stop working.</li>
-            <li>Please review billing or contact support to renew the license.</li>
-          </ul>
-        </div>
-
-        <p style="margin-top:18px;">
-          If you would like to renew or need assistance, please contact your account manager or reply to this message.
-        </p>
-
-        <center style="margin-top:18px;">
-          <a href="https://alliesbar.com" class="button">Manage License</a>
-        </center>
-
-        <div class="footer">
-          <p>This is an automatic notification from Alliesbar.</p>
-          <p>&copy; ${new Date().getFullYear()} Alliesbar</p>
-        </div>
-      </div>
-    </div>
-  </body>
-  </html>
-  `;
   }
 }

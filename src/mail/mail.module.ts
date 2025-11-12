@@ -1,15 +1,19 @@
 import { MailerModule } from '@nestjs-modules/mailer';
 import { Module } from '@nestjs/common';
 import { MailService } from './mail.service';
+import { LicenseService } from './service/license.service';
+import { WelcomeService } from './service/welcome.service';
+import { FailedPaymentService } from './service/failed-payment.service';
+import { PaymentSucceededService } from './service/payment-succeeded.service';
 
 @Module({
-    imports: [
-        MailerModule.forRoot({
+  imports: [
+    MailerModule.forRoot({
       transport: {
         host: process.env.EMAIL_HOST,
         port: parseInt(process.env.EMAIL_PORT ?? "") || 587,
         ignoreTLS: false,
-         secure: false,           // use STARTTLS on port 587
+        secure: false,           // use STARTTLS on port 587
         requireTLS: true,       // force STARTTLS handshake
         auth: {
           user: process.env.EMAIL_USER,
@@ -21,13 +25,24 @@ import { MailService } from './mail.service';
         },
       },
       defaults: {
-        from: '"No Reply" from alliesbar ',
+        from: `"Alliesbar" <${process.env.EMAIL_USER}>`,
       },
       preview: true,
     }),
-    ],
-    controllers: [],
-    providers: [MailService],
-    exports: [MailService],
+  ],
+  providers: [
+    MailService,
+    LicenseService,
+    WelcomeService,
+    FailedPaymentService,
+    PaymentSucceededService
+  ],
+  exports: [
+    MailService,
+    LicenseService,
+    WelcomeService,
+    FailedPaymentService,
+    PaymentSucceededService
+  ],
 })
-export class MailModule {}
+export class MailModule { }

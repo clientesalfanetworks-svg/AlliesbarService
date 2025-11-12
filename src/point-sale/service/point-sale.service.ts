@@ -336,18 +336,20 @@ export class PointSaleServiceCreateAndUpdate {
             if (c.isDelete === true) {
               const existingDetail = existingCocktailsById.get(c.id_cocktail);
               if (existingDetail) {
-                // Calculate how much to subtract from subtotal
-                const qty = existingDetail.quantity ?? 1;
-                const price = existingDetail.cocktailMenu?.price_sale ?? 0;
-                subtractedSubtotal += Number(price) * qty;
+                const currentQty = existingDetail.quantity ?? 1;
+                const qtyToRemove = Number(c.quantity ?? 1);
+                const newQty = currentQty - qtyToRemove;
 
-                // Delete the cocktail detail
-                await tx.detailtPointSaleCocktail.delete({
-                  where: { id: existingDetail.id }
-                });
-                
-                // Update our tracking map
-                existingCocktailsById.delete(c.id_cocktail);
+                if (newQty <= 0) {
+                  // Solo elimina si la cantidad llega a 0
+                  await tx.detailtPointSaleCocktail.delete({ where: { id: existingDetail.id } });
+                } else {
+                  // Decrementa la cantidad
+                  await tx.detailtPointSaleCocktail.update({
+                    where: { id: existingDetail.id },
+                    data: { quantity: newQty }
+                  });
+                }
               }
             } else {
               // This is an addition - add or increment

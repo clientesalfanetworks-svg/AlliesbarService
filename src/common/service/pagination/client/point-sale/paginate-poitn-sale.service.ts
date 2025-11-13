@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PaginatedResponse } from 'src/common/service/interfaces/pagination-service';
 import { PaginationService } from '../../pagination.service';
 import { FilterPointSaleDto } from 'src/point-sale/dto/filter-point-sale-dto';
-import { stat } from 'fs';
 
 @Injectable()
 export class PaginationPointSaleService {
@@ -63,7 +62,7 @@ export class PaginationPointSaleService {
                                     sale_price: true,
                                     status: true,
                                     remainingML: true,
-                                    invoice_number:true, 
+                                    invoice_number: true,
                                     station: {
                                         select: {
                                             id: true,
@@ -127,19 +126,17 @@ export class PaginationPointSaleService {
             }
         }
 
-        // Client name - case insensitive contains
+        // Client name - case insensitive contains (MySQL es case-insensitive por defecto)
         if (filters.client) {
             conditions.push({
                 client: {
                     contains: filters.client,
-                    mode: 'insensitive'
                 }
             });
         }
 
         // Payment method - exact match with enum
         if (filters.payment_method) {
-            // Handle case for enum - ensure uppercase for PaymentMethod enum
             conditions.push({
                 payment_method: filters.payment_method.toUpperCase()
             });
@@ -168,6 +165,29 @@ export class PaginationPointSaleService {
             }
         }
 
+        // Date range filter (createdAt)
+        if (filters.dateFrom || filters.dateTo) {
+            const dateCondition: any = {};
+
+            if (filters.dateFrom) {
+                // Start of day
+                const fromDate = new Date(filters.dateFrom);
+                fromDate.setHours(0, 0, 0, 0);
+                dateCondition.gte = fromDate;
+            }
+
+            if (filters.dateTo) {
+                // End of day
+                const toDate = new Date(filters.dateTo);
+                toDate.setHours(23, 59, 59, 999);
+                dateCondition.lte = toDate;
+            }
+
+            if (Object.keys(dateCondition).length > 0) {
+                conditions.push({ cretedAt: dateCondition });
+            }
+        }
+
         // Tax presence check
         if (filters.taxPresent !== undefined) {
             const isTaxPresent =
@@ -176,7 +196,6 @@ export class PaginationPointSaleService {
                 filters.taxPresent === 1 ||
                 filters.taxPresent === '1';
             if (isTaxPresent) {
-                // Filtrar ventas que tengan tax diferente a null y mayor que 0
                 conditions.push({
                     AND: [
                         { tax: { not: null } },
@@ -184,7 +203,6 @@ export class PaginationPointSaleService {
                     ]
                 });
             } else {
-                // Filtrar ventas con tax null o 0
                 conditions.push({
                     OR: [
                         { tax: null },
@@ -193,7 +211,6 @@ export class PaginationPointSaleService {
                 });
             }
         }
-        // Si no se proporciona taxPresent, no aplicamos ningún filtro de tax
 
         // Related cocktail
         if (filters.cocktail_id) {
@@ -219,11 +236,11 @@ export class PaginationPointSaleService {
             }
         }
 
-        // Generic search
+        // Generic search (MySQL es case-insensitive por defecto)
         if (filters.search && filters.search.trim() !== '') {
             const searchTerm = filters.search.trim();
             const searchConditions: any[] = [
-                { client: { contains: searchTerm, mode: 'insensitive' } }
+                { client: { contains: searchTerm } }
             ];
 
             // If search looks like a number, also search by id

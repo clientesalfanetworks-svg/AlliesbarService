@@ -460,6 +460,9 @@ model PointSale {
   client                    String
   payment_method            PaymentMethod
   total                     Float
+  amount_paid               Float?
+  change                    Float?
+  isPaid                    Boolean                     @default(false)
   tax                       Float?
   id_user                   Int
   id_station                Int                         @default(1)

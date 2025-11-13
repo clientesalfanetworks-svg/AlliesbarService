@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CreatePointSaleDto } from '../dto/create-point-sale.dto';
 import { UpdatePointSaleDto } from '../dto/update-point-sale.dto';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
@@ -183,7 +183,7 @@ export class PointSaleServiceCreateAndUpdate {
       let subtotal = 0;  // Declare subtotal variable in outer scope
       const cocktails = (updatePointSaleDto as any).cocktails ?? [];
       const inventories = (updatePointSaleDto as any).inventories ?? [];
-      
+
       // Initialize cocktailPriceMap for use in the update method
       const cocktailPriceMap = new Map<number, { price_sale: number; name?: string }>();
 
@@ -228,7 +228,9 @@ export class PointSaleServiceCreateAndUpdate {
         const simpleUpdateData: any = {};
         if ((updatePointSaleDto as any).client !== undefined) simpleUpdateData.client = (updatePointSaleDto as any).client;
         if ((updatePointSaleDto as any).payment_method !== undefined) simpleUpdateData.payment_method = (updatePointSaleDto as any).payment_method;
-
+        if ((updatePointSaleDto as any).amount_paid !== undefined) simpleUpdateData.amount_paid = (updatePointSaleDto as any).amount_paid;
+        if ((updatePointSaleDto as any).change !== undefined) simpleUpdateData.change = (updatePointSaleDto as any).change;
+        if ((updatePointSaleDto as any).isPaid !== undefined) simpleUpdateData.isPaid = (updatePointSaleDto as any).isPaid;
         // If user toggles tax we must recompute subtotal from existing relations (do not trust stored total)
         if ((updatePointSaleDto as any).isTax !== undefined) {
           // recalc subtotal from existing details
@@ -242,7 +244,7 @@ export class PointSaleServiceCreateAndUpdate {
           // inventories from existing (one bottle each)
           for (const d of existing.DetailtPointSaleInventory ?? []) {
             const salePrice = (d as any).inventory?.sale_price;
-            if (salePrice == null) throw new NotFoundException(`Existing inventory ${ (d as any).id_inventory } has no sale_price`);
+            if (salePrice == null) throw new NotFoundException(`Existing inventory ${(d as any).id_inventory} has no sale_price`);
             subtotal += Number(salePrice);
           }
 
@@ -263,6 +265,7 @@ export class PointSaleServiceCreateAndUpdate {
 
           simpleUpdateData.total = subtotal + tax;
           simpleUpdateData.tax = tax;
+
 
           // apply update and return
           const updated = await tenantDb.pointSale.update({
@@ -319,7 +322,7 @@ export class PointSaleServiceCreateAndUpdate {
         const existingInventoryDetails = new Map<number, any>();
         for (const d of existing.DetailtPointSaleInventory ?? []) {
           const sale = (d as any).inventory?.sale_price;
-          if (sale == null) throw new NotFoundException(`Existing inventory ${ (d as any).id_inventory } has no sale_price`);
+          if (sale == null) throw new NotFoundException(`Existing inventory ${(d as any).id_inventory} has no sale_price`);
           existingSubtotal += Number(sale);
           existingInventoryIds.add((d as any).id_inventory);
           existingInventoryDetails.set((d as any).id_inventory, d);
@@ -354,11 +357,11 @@ export class PointSaleServiceCreateAndUpdate {
             } else {
               // This is an addition - add or increment
               const qtyToAdd = Number(c.quantity ?? 1);
-              const dbCocktail = cocktailPriceMap.get(c.id_cocktail) ?? (await tx.cocktailMenu.findUnique({ 
-                where: { id: c.id_cocktail }, 
+              const dbCocktail = cocktailPriceMap.get(c.id_cocktail) ?? (await tx.cocktailMenu.findUnique({
+                where: { id: c.id_cocktail },
                 select: { price_sale: true }
               }));
-              
+
               if (!dbCocktail) throw new NotFoundException(`Cocktail ${c.id_cocktail} not found`);
 
               const existingDetail = existingCocktailsById.get(c.id_cocktail);
@@ -396,18 +399,18 @@ export class PointSaleServiceCreateAndUpdate {
                 const existingDetail = existingInventoryDetails.get(inventoryId);
                 const salePrice = existingDetail?.inventory?.sale_price ?? 0;
                 subtractedSubtotal += Number(salePrice);
-                
+
                 // Delete the inventory detail row
                 await tx.detailtPointSaleInventory.delete({
                   where: { id: existingDetail.id }
                 });
-                
+
                 // Set inventory back to NEW
                 await tx.inventory.update({
                   where: { id: inventoryId },
                   data: { status: StatusInventory.NEW }
                 });
-                
+
                 // Update tracking
                 existingInventoryIds.delete(inventoryId);
               }
@@ -420,11 +423,11 @@ export class PointSaleServiceCreateAndUpdate {
                   where: { id: inventoryId, status: StatusInventory.NEW },
                   select: { id: true, sale_price: true }
                 });
-                
+
                 if (!inventory) {
                   throw new NotFoundException(`Inventory ${inventoryId} not found or not in NEW status`);
                 }
-                
+
                 // Create detail link and mark as FINISHED
                 await tx.detailtPointSaleInventory.create({
                   data: {
@@ -432,12 +435,12 @@ export class PointSaleServiceCreateAndUpdate {
                     id_inventory: inventoryId
                   }
                 });
-                
+
                 await tx.inventory.update({
                   where: { id: inventoryId },
                   data: { status: StatusInventory.FINISHED }
                 });
-                
+
                 // Track addition
                 addedSubtotal += Number(inventory.sale_price ?? 0);
                 existingInventoryIds.add(inventoryId);
@@ -455,7 +458,7 @@ export class PointSaleServiceCreateAndUpdate {
 
         let tax = 0;
         let appliedBeverageTax: string | null = null;
-        
+
         if (isTaxFlag) {
           const config = await tx.configuration.findFirst();
           if (!config) {
@@ -467,7 +470,7 @@ export class PointSaleServiceCreateAndUpdate {
         } else {
           tax = 0;
         }
-        
+
         const totalToStore = subtotal + tax;
 
         // Update point sale main record
@@ -476,10 +479,35 @@ export class PointSaleServiceCreateAndUpdate {
           tax,
           id_user: userId,
         };
-        
+
         if ((updatePointSaleDto as any).client !== undefined) updateData.client = (updatePointSaleDto as any).client;
         if ((updatePointSaleDto as any).payment_method !== undefined) updateData.payment_method = (updatePointSaleDto as any).payment_method;
-
+        if ((updatePointSaleDto as any).isPaid !== undefined) {
+          updateData.isPaid = (updatePointSaleDto as any).isPaid;
+          if (updateData.isPaid === true) {
+            const isPaidPrisma = await tx.pointSale.findUnique({ where: { id }, select: { isPaid: true } });
+            if (isPaidPrisma?.isPaid === true) {
+              throw new ConflictException('Sale is already marked as paid.');
+            } else {
+              if ((updatePointSaleDto as any).amount_paid !== undefined) {
+                updateData.amount_paid = (updatePointSaleDto as any).amount_paid
+                if (updateData.amount_paid >= totalToStore) {
+                  updateData.isPaid = true;
+                } else {
+                  throw new ConflictException('Amount paid is less than total sale amount.');
+                }
+              };
+              if ((updatePointSaleDto as any).change !== undefined) {
+                updateData.change = (updatePointSaleDto as any).change;
+                const changereal = updateData.amount_paid - totalToStore;
+                console.log('totalToStore', updateData.amount_paid, totalToStore);
+                if (updateData.change !== changereal) {
+                  throw new ConflictException(`Change amount ${updateData.change} does not match the computed change ${changereal}.`);
+                }
+              }
+            }
+          }
+        }
         await tx.pointSale.update({
           where: { id },
           data: updateData,

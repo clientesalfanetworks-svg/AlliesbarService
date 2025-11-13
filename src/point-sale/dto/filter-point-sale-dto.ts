@@ -1,97 +1,97 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsInt, IsString, IsNumber, IsBoolean } from 'class-validator';
-import { Transform, Type } from 'class-transformer';
+import { IsOptional, IsString, IsNumber, IsEnum, IsBoolean, IsDateString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { PaymentMethod } from '../../../prisma/node_modules/.prisma/client-tenant';
 
 export class FilterPointSaleDto {
-  @ApiPropertyOptional({ description: 'PointSale id' })
+  @ApiPropertyOptional({ description: 'Filter by point sale ID' })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
+  @IsNumber()
   id?: number;
 
-  @ApiPropertyOptional({ description: 'User id who created the sale' })
+  @ApiPropertyOptional({ description: 'Filter by user ID' })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
+  @IsNumber()
   id_user?: number;
 
-  @ApiPropertyOptional({ description: 'Client name (partial match)' })
+  @ApiPropertyOptional({ description: 'Filter by station ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  id_station?: number;
+
+  @ApiPropertyOptional({ description: 'Filter by client name (partial match)' })
   @IsOptional()
   @IsString()
   client?: string;
 
-  @ApiPropertyOptional({ description: 'Payment method (enum string)' })
+  @ApiPropertyOptional({ description: 'Filter by payment method', enum: PaymentMethod })
   @IsOptional()
-  @IsString()
-  payment_method?: string;
+  @IsEnum(PaymentMethod)
+  payment_method?: PaymentMethod;
 
-  @ApiPropertyOptional({ description: 'Minimum total' })
+  @ApiPropertyOptional({ description: 'Minimum total amount' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   totalMin?: number;
 
-  @ApiPropertyOptional({ description: 'Maximum total' })
+  @ApiPropertyOptional({ description: 'Maximum total amount' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   totalMax?: number;
 
-  @ApiPropertyOptional({ description: 'Filter by presence of tax: true => tax IS NOT NULL, false => IS NULL' })
+  @ApiPropertyOptional({ description: 'Filter by tax presence (true = has tax, false = no tax)' })
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value === 'true') return true;
-    if (value === 'false') return false;
-    if (typeof value === 'boolean') return value;
-    return value === '1' || value === 1;
-  })
   @IsBoolean()
   taxPresent?: boolean;
 
-  @ApiPropertyOptional({ description: 'Filter by cocktail id present in the sale' })
+  @ApiPropertyOptional({ description: 'Filter by cocktail ID in sale' })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
+  @IsNumber()
   cocktail_id?: number;
 
-  @ApiPropertyOptional({ description: 'Filter by inventory id present in the sale' })
+  @ApiPropertyOptional({ description: 'Filter by inventory ID in sale' })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
+  @IsNumber()
   inventory_id?: number;
 
-  @ApiPropertyOptional({ description: 'Filter by station id present in the sale' })
+  @ApiPropertyOptional({ description: 'Start date for creation date filter (ISO 8601 format)' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  id_station?: number;
+  @IsDateString()
+  dateFrom?: string;
 
-  @ApiPropertyOptional({ description: 'Generic search (id or client)' })
+  @ApiPropertyOptional({ description: 'End date for creation date filter (ISO 8601 format)' })
+  @IsOptional()
+  @IsDateString()
+  dateTo?: string;
+
+  @ApiPropertyOptional({ description: 'Generic search term (client name or ID)' })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Disable/enable server pagination (overrides default)' })
+  @ApiPropertyOptional({ description: 'Activate pagination' })
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value === 'true') return true;
-    if (value === 'false') return false;
-    return !!value;
-  })
   @IsBoolean()
   activatePaginated?: boolean;
 }
 
 export class PaginatedPointSaleQueryDto extends FilterPointSaleDto {
-  @ApiPropertyOptional({ description: 'Página actual', default: 1, minimum: 1 })
+  @ApiPropertyOptional({ description: 'Page number', default: 1 })
   @IsOptional()
-  @IsNumber()
   @Type(() => Number)
+  @IsNumber()
   page?: number;
 
-  @ApiPropertyOptional({ description: 'Elementos por página', default: 10, maximum: 50 })
+  @ApiPropertyOptional({ description: 'Items per page', default: 10 })
   @IsOptional()
-  @IsNumber()
   @Type(() => Number)
+  @IsNumber()
   limit?: number;
 }

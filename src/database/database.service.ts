@@ -9,6 +9,7 @@ import { join } from 'path';
 import { Status } from 'src/user/dto/create-user.dto';
 import { PermissionsService } from '../auth/permisssions.service';
 import { MailService } from 'src/mail/mail.service';
+import { permission } from 'process';
 const execAsync = promisify(exec);
 
 @Injectable()
@@ -119,6 +120,30 @@ FLUSH PRIVILEGES;
                 permissionId: permission.id,
                 grantedAt: new Date(),
                 grantedBy: 1, // System user
+              })),
+            },
+          },
+        });
+
+        const pointSalePermissions = await tenantDb.permission.findMany({
+          where: {
+            resource: 'point-sale',
+            action: { in: ['create', 'read'] },
+            isActive: true,
+          },
+        });
+
+        // 8.4. Crear rol de Punto de Venta (sin permisos o con permisos específicos)
+        await tenantDb.role.create({
+          data: {
+            name: 'point_sale',
+            description: 'Role for point of sale users',
+            scope: 'STATION',
+            permissions: {
+              create: pointSalePermissions.map((permission) => ({
+                permissionId: permission.id,
+                grantedAt: new Date(),
+                grantedBy: 1,
               })),
             },
           },

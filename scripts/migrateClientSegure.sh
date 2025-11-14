@@ -112,8 +112,81 @@ ensure_system_default_user() {
     echo "✅ Usuario 'Sytem default' ya existe en la tabla Super."
   fi
 }
+
+# Función para asegurar que exista el rol point_sale en cada cliente
+ensure_point_sale_role() {
+  local DB_USER=$1
+  local DB_PASS=$2
+  local DB_HOST=$3
+  local DB_PORT=$4
+  local DB_NAME=$5
+  local CLIENT_ID=$6
+  
+  echo "🔍 Verificando si existe rol 'point_sale' en cliente $CLIENT_ID..."
+  
+  # Verificar si existe el rol
+  ROLE_EXISTS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT COUNT(*) FROM Role WHERE name='point_sale';" 2>/dev/null || echo "0")
+  
+  if [ "$ROLE_EXISTS" = "0" ] || [ -z "$ROLE_EXISTS" ]; then
+    echo "⚙️ Creando rol 'point_sale' con permisos básicos..."
+    
+    # Obtener permisos de point-sale (create y read)
+    PERMISSIONS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Permission WHERE resource='point-sale' AND action IN ('create', 'read') AND isActive=1;" 2>/dev/null)
+    
+    if [ -z "$PERMISSIONS" ]; then
+      echo "⚠️ No se encontraron permisos para 'point-sale'. El rol se creará sin permisos."
+      /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "
+        INSERT INTO Role (name, description, scope, createdAt, updatedAt) 
+        VALUES ('point_sale', 'Role for point of sale users', 'STATION', NOW(3), NOW(3));" 2>/dev/null
+      
+      if [ $? -eq 0 ]; then
+        echo "✅ Rol 'point_sale' creado exitosamente (sin permisos)"
+      else
+        echo "❌ Error al crear rol 'point_sale'"
+      fi
+    else
+      # Crear el rol primero
+      /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "
+        INSERT INTO Role (name, description, scope, createdAt, updatedAt) 
+        VALUES ('point_sale', 'Role for point of sale users', 'STATION', NOW(3), NOW(3));" 2>/dev/null
+      
+      if [ $? -ne 0 ]; then
+        echo "❌ Error al crear rol 'point_sale'"
+        return 1
+      fi
+      
+      # Obtener el ID del rol recién creado
+      ROLE_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Role WHERE name='point_sale' LIMIT 1;" 2>/dev/null)
+      
+      if [ -n "$ROLE_ID" ]; then
+        echo "✅ Rol 'point_sale' creado con ID: $ROLE_ID"
+        echo "🔗 Asignando permisos al rol..."
+        
+        # Asignar cada permiso al rol
+        PERMISSION_COUNT=0
+        for PERMISSION_ID in $PERMISSIONS; do
+          /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "
+            INSERT INTO RolePermission (roleId, permissionId, grantedAt, grantedBy) 
+            VALUES ($ROLE_ID, $PERMISSION_ID, NOW(3), 1);" 2>/dev/null
+          
+          if [ $? -eq 0 ]; then
+            ((PERMISSION_COUNT++))
+          fi
+        done
+        
+        echo "✅ Asignados $PERMISSION_COUNT permisos al rol 'point_sale'"
+      else
+        echo "❌ No se pudo obtener el ID del rol creado"
+      fi
+    fi
+  else
+    echo "✅ Rol 'point_sale' ya existe en cliente $CLIENT_ID"
+  fi
+}
+
 # Ejecutar verificación de usuario antes de continuar
 ensure_system_default_user
+
 # Obtener lista de clientes activos
 CLIENT_DATA=$(/usr/bin/mariadb -u${DB_ROOT_USER} -p${DB_ROOT_PASSWORD} ${DB_NAME} -e "SELECT id, url_db FROM Client WHERE db_status = 'ACTIVE' AND url_db IS NOT NULL;" --batch --skip-column-names)
 
@@ -169,16 +242,16 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
         AFFECTED_TABLES=()
         AFFECTED_COLUMNS=()
         
-        # Buscar tablas que se eliminarán - CORREGIDO
+        # Buscar tablas que se eliminarán
         DROP_TABLES=$(grep -E "^DROP TABLE" migration_preview.sql | sed -E 's/DROP TABLE `([^`]*)`.*/\1/g')
         for table in $DROP_TABLES; do
             AFFECTED_TABLES+=($table)
         done
         
-        # Buscar columnas que se eliminarán - CORREGIDO
+        # Buscar columnas que se eliminarán
         DROP_COLUMNS=$(grep -E "DROP COLUMN" migration_preview.sql | sed -E 's/.*DROP COLUMN `([^`]*)`.*/\1/g')
         for column in $DROP_COLUMNS; do
-            # Obtener tabla asociada a la columna - CORREGIDO
+            # Obtener tabla asociada a la columna
             table=$(grep -E "DROP COLUMN \`$column\`" migration_preview.sql | sed -E 's/ALTER TABLE `([^`]*)`.*/\1/g')
             AFFECTED_COLUMNS+=("$table:$column")
         done
@@ -250,11 +323,10 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                     echo "✅ Datos restaurados donde fue posible"
                 fi
 
-                # ---> NUEVO: Si no existe ninguna configuración, crear una por defecto
+                # Verificar y crear configuración si no existe
                 CONFIG_COUNT=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT COUNT(*) FROM `Configuration`;') || CONFIG_COUNT=0
                 if [ -z "$CONFIG_COUNT" ] || [ "$CONFIG_COUNT" -eq 0 ]; then
                   echo "⚙️ No se encontraron configuraciones. Creando configuración por defecto..."
-                  # Buscar un usuario para asignar id_user (usar el primer usuario existente)
                   USER_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT id FROM `User` ORDER BY id LIMIT 1;')
                   if [ -z "$USER_ID" ]; then
                     echo "⚠️ No se encontró usuario para asignar id_user; se usará NULL"
@@ -266,7 +338,9 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                 else
                   echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
                 fi
-                # <--- FIN NUEVO
+
+                # Verificar y crear rol point_sale si no existe
+                ensure_point_sale_role "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
 
                 ((SUCCESS_COUNT++))
             else
@@ -286,7 +360,7 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                  --schema=./prisma/client/schema.client.prisma --accept-data-loss; then
                 echo "✅ Cliente $CLIENT_ID migrado exitosamente"
 
-                # ---> NUEVO: Si no existe ninguna configuración, crear una por defecto
+                # Verificar y crear configuración si no existe
                 CONFIG_COUNT=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT COUNT(*) FROM `Configuration`;') || CONFIG_COUNT=0
                 if [ -z "$CONFIG_COUNT" ] || [ "$CONFIG_COUNT" -eq 0 ]; then
                   echo "⚙️ No se encontraron configuraciones. Creando configuración por defecto..."
@@ -301,7 +375,9 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                 else
                   echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
                 fi
-                # <--- FIN NUEVO
+
+                # Verificar y crear rol point_sale si no existe
+                ensure_point_sale_role "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
 
                 ((SUCCESS_COUNT++))
             else

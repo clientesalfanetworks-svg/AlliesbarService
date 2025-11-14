@@ -1,12 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Min, IsArray, ArrayMinSize } from 'class-validator';
+
 export enum Status {
     ACTIVE = 'ACTIVE',
     SUSPENDED = 'SUSPENDED',
 }
-export class CreateUserDto {
 
+export class CreateUserDto {
 
     @ApiProperty({ example: 'John' })
     @IsNotEmpty()
@@ -66,12 +67,16 @@ export class CreateUserDto {
     @IsString()
     emergency_number?: string;
 
-
-    @ApiProperty({ example: 2 })
-    @IsNumber()
-    @Min(1)
-    id_role: number;
-
+    @ApiProperty({ 
+        example: [2, 3], 
+        description: 'Array de IDs de roles a asignar al usuario',
+        type: [Number]
+    })
+    @IsArray()
+    @ArrayMinSize(1, { message: 'Debe asignar al menos un rol' })
+    @IsNumber({}, { each: true })
+    @Transform(({ value }) => Array.isArray(value) ? value : [value])
+    id_roles: number[];
 
     @ApiProperty({ example: 'password123' })
     @IsNotEmpty()
@@ -79,7 +84,7 @@ export class CreateUserDto {
     password: string;
 
     @ApiProperty({ example: '1' })
-    @IsNotEmpty()
+    @IsOptional()
     @IsNumber()
     @Transform(({ value }) => Number(value))
     client_id: number;

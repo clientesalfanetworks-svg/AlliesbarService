@@ -12,6 +12,7 @@ enum ACTIONS {
   CREATE = 'create',
   UPDATE = 'update',
   READ = 'read',
+  DELETE = 'delete',
 }
 
 @ApiTags('supplies')
@@ -33,12 +34,20 @@ export class SuppliesController {
   }
 
   @Get()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   findAll(@Req() req: any) {
     return this.suppliesService.findAll(req.user.clientId);
   }
 
   @Get('paginated')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   @ApiOperation({ summary: 'Get paginated supplies' })
   @ApiQuery({
@@ -74,16 +83,28 @@ export class SuppliesController {
   }
 
   @Get(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   findOne(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     return this.suppliesService.findOne(+id, req.user.clientId);
   }
 
   @Patch(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+  })
   update(@Param('id', ParseIntPipe) id: number, @Body() updateSupplyDto: UpdateSupplyDto, @Req() req: any) {
     return this.suppliesService.update(+id, updateSupplyDto, req.user.clientId);
   }
 
   @Delete(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.DELETE,
+  })
   remove(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     return this.suppliesService.remove(id, req.user.clientId);
   }

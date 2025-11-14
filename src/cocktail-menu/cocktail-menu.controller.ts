@@ -7,6 +7,14 @@ import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { FilterCocktailDto, PaginatedCocktailQueryDto } from './dto/filter-cocktail.dto';
 import { FinderService } from './service/finder.service';
+import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+const RESOURCE_KEY = 'cocktail-menu';
+enum ACTIONS {
+  CREATE = 'create',
+  UPDATE = 'update',
+  READ = 'read',
+}
+
 
 @Controller('cocktail-menu')
 @UseGuards(JwtAuthGuard)
@@ -18,6 +26,7 @@ export class CocktailMenuController {
   ) { }
 
   @Post()
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CREATE })
   @UseInterceptors(FileInterceptor('photo'))
   async create(
     @Body() createCocktailMenuDto: any, // accept any to pre-process form-data
@@ -32,6 +41,7 @@ export class CocktailMenuController {
   }
 
   @Get('paginated')
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   @ApiOperation({ summary: 'Paginated cocktails' })
   @ApiResponse({ status: 200, description: 'Paginated list' })
   async findPaginated(
@@ -54,6 +64,7 @@ export class CocktailMenuController {
 
 
   @Get()
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   findAll(@Req() req: any) {
     return this.cocktailMenuService.findAll(req.user.clientId);
   }
@@ -64,6 +75,7 @@ export class CocktailMenuController {
   }
 
   @Patch(':id')
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.UPDATE})
   @UseInterceptors(FileInterceptor('photo'))
   async update(
     @Param('id', ParseIntPipe) id: number,

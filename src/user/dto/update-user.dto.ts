@@ -1,5 +1,6 @@
-import { IsEmail, IsString, IsOptional, IsEnum, IsNumber, Min } from 'class-validator';
+import { IsEmail, IsString, IsOptional, IsEnum, IsNumber, Min, IsArray } from 'class-validator';
 import { Status } from './create-user.dto';
+import { Transform } from 'class-transformer';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -47,9 +48,10 @@ export class UpdateUserDto {
   emergency_number?: string;
 
   @IsOptional()
-  @IsNumber()
-  @Min(0)
-  id_role?: number
+  @IsArray()
+  @IsNumber({}, { each: true })
+  @Transform(({ value }) => Array.isArray(value) ? value : [value])
+  id_roles?: number[];
 
   @IsOptional()
   @IsString()

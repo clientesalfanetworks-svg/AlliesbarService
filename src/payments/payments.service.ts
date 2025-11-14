@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import Stripe from 'stripe';
 import { ConfigService } from '@nestjs/config';
@@ -56,6 +56,44 @@ export class PaymentsService {
         clientName = client.name;
         clientEmail = client.email;
       } else if (new_client) {
+        // ✅ VALIDAR EMAIL, WHATSAPP y NOMBRE ANTES DE CREAR CHECKOUT
+        
+        // Verificar si el email ya existe
+        const existingClientByEmail = await this.prisma.client.findUnique({
+          where: { email: new_client.email },
+        });
+
+        if (existingClientByEmail) {
+          this.logger.error(`Attempted registration with duplicate email: ${new_client.email}`);
+          throw new ConflictException(
+            `There is already a registered customer with the email: ${new_client.email}`
+          );
+        }
+
+        //verificar si el nombre ya existe
+        const existingClientByName = await this.prisma.client.findFirst({
+          where: { name: new_client.name },
+        });
+
+        if (existingClientByName) {
+          this.logger.error(`Attempted registration with duplicate name: ${new_client.name}`);
+          throw new ConflictException(
+            `There is already a registered customer with the name: ${new_client.name}`
+          );
+        }
+
+        // Verificar si el whatsapp ya existe
+        const existingClientByWhatsapp = await this.prisma.client.findFirst({
+          where: { whatsapp: new_client.whatsapp },
+        });
+
+        if (existingClientByWhatsapp) {
+          this.logger.error(`Attempted registration with duplicate WhatsApp: ${new_client.whatsapp}`);
+          throw new ConflictException(
+            `There is already a registered customer with the WhatsApp: ${new_client.whatsapp}`
+          );
+        }
+
         clientName = new_client.name;
         clientEmail = new_client.email;
         isNewClient = true;
@@ -78,7 +116,7 @@ export class PaymentsService {
       const session = await this.stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         customer_email: clientEmail,
-        mode: 'subscription', // <-- SIEMPRE subscription
+        mode: 'subscription',
         line_items: [{ price: price.id, quantity: 1 }],
         success_url: `${this.configService.get('FRONTEND_URL')}/payment?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${this.configService.get('FRONTEND_URL')}/payment?cancel`,
@@ -179,7 +217,7 @@ export class PaymentsService {
               city: session.metadata.new_client_city,
               validity_date: validityDate.toISOString().split('T')[0],
               validity_time: validityTime,
-              method_payment: paymentMethod, // <-- Usar método real
+              method_payment: paymentMethod,
               date_payment: currentDate.toISOString().split('T')[0],
               statusClient: Status.ACTIVE,
               stripe_customer_id: stripeCustomerId,

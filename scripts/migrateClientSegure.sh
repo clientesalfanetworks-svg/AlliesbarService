@@ -131,7 +131,7 @@ ensure_point_sale_role() {
     echo "⚙️ Creando rol 'point_sale' con permisos básicos..."
     
     # Obtener permisos de point-sale (create y read)
-    PERMISSIONS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Permission WHERE resource='point-sale' AND action IN ('create', 'read') AND isActive=1;" 2>/dev/null)
+    PERMISSIONS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Permission WHERE resource='point-sale' AND action IN ('create', 'read','update', 'delete') AND isActive=1;" 2>/dev/null)
     
     if [ -z "$PERMISSIONS" ]; then
       echo "⚠️ No se encontraron permisos para 'point-sale'. El rol se creará sin permisos."

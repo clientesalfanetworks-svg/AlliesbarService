@@ -163,7 +163,7 @@ FLUSH PRIVILEGES;
           blood_type: 'No especificado',
           emergency_number: 'No especificado',
           client_id: clientId,
-          id_role: adminRole.id, // Assign the administrator role
+          id_roles: [adminRole.id], // Assign the administrator role
         }, clientId);
 
         //8.1 crear estacion Main Store

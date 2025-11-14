@@ -8,6 +8,15 @@ import { FinderPointService } from './service/finder-point.service';
 import { RemovePointService } from './service/remove-point.service';
 import { FilterPointSaleDto, PaginatedPointSaleQueryDto } from './dto/filter-point-sale-dto';
 import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
+import { RequirePermissions } from 'src/common/decorator/require-permissions/require-permissions.decorator';
+
+const RESOURCE_KEY = 'point-sale';
+enum ACTIONS {
+  CREATE = 'create',
+  READ = 'read',
+  UPDATE = 'update',
+  DELETE = 'delete',
+}
 
 @Controller('point-sale')
 @UseGuards(JwtAuthGuard)
@@ -20,18 +29,27 @@ export class PointSaleController {
   ) { }
 
   @Post()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.CREATE,
+  })
   create(@Body() createPointSaleDto: CreatePointSaleDto, @Req() req: any) {
     return this.pointSaleService.create(createPointSaleDto, req.user.clientId, req.user.userId);
   }
 
   @Get('paginated')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   @ApiOperation({ summary: 'Paginated point sales' })
   @ApiResponse({ status: 200, description: 'Paginated list' })
   @ApiQuery({
     name: 'taxPresent',
     type: Boolean,
     required: false,
-    description: 'Filter by presence of tax: true => tax > 0, false => tax null or 0',})
+    description: 'Filter by presence of tax: true => tax > 0, false => tax null or 0',
+  })
   async findPaginated(
     @Req() req: any,
     @Query('taxPresent', new BooleanTransformPipe(false))
@@ -63,6 +81,10 @@ export class PointSaleController {
   }
 
   @Get(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.READ,
+  })
   findOne(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: any
@@ -71,6 +93,10 @@ export class PointSaleController {
   }
 
   @Patch(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+  })
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updatePointSaleDto: UpdatePointSaleDto,
@@ -80,6 +106,10 @@ export class PointSaleController {
   }
 
   @Delete(':id')
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.DELETE,
+  })
   remove(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: any

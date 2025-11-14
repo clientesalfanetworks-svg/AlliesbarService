@@ -100,7 +100,6 @@ FLUSH PRIVILEGES;
         // 8. Crear tipo de usuario ADMIN en la base de datos del cliente
         const tenantDb = await this.tenantPrisma.getTenantConnection(connectionUrl, clientId);
 
-
         // Trigger permission sync for this specific client
         await this.permissionsService.createPermissionsToDbClient(clientId);
 
@@ -125,29 +124,48 @@ FLUSH PRIVILEGES;
           },
         });
 
-        const pointSalePermissions = await tenantDb.permission.findMany({
-          where: {
-            resource: 'point-sale',
-            action: { in: ['create', 'read'] },
-            isActive: true,
-          },
-        });
+        // 8.4. Crear todos los roles necesarios
+        const rolesToCreate = [
+          { name: 'point_sale', description: 'Role for point of sale users', scope: 'STATION', resource: 'point-sale', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'inventory_manager', description: 'Inventory management role', scope: 'STATION', resource: 'inventory', actions: ['create', 'read', 'delete', 'courtesy', 'broken', 'checkout'] },
+          { name: 'bottle_manager', description: 'Role for bottle management', scope: 'GLOBAL', resource: 'bottle', actions: ['create', 'read', 'update', 'delete', 'synchronize'] },
+          { name: 'user_manager', description: 'User management role', scope: 'GLOBAL', resource: 'user', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'station_manager', description: 'Role for station management', scope: 'REGIONAL', resource: 'station', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'event_manager', description: 'Role for event management', scope: 'REGIONAL', resource: 'event', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'customer_manager', description: 'Role for customer management', scope: 'GLOBAL', resource: 'customer', actions: ['create'] },
+          { name: 'drink_manager', description: 'Role for beverage management', scope: 'GLOBAL', resource: 'drink', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'config_manager', description: 'Configuration management role', scope: 'GLOBAL', resource: 'configuration', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'supplier_manager', description: 'Role for supplier management', scope: 'GLOBAL', resource: 'supplier', actions: ['create', 'read', 'update', 'delete'] },
+          { name: 'cocktail_manager', description: 'Role for cocktail menu management', scope: 'GLOBAL', resource: 'cocktail-menu', actions: ['create', 'read', 'update'] },
+          { name: 'supplies_manager', description: 'Role for input management', scope: 'STATION', resource: 'supplies', actions: ['create', 'read', 'update', 'delete'] }
+        ];
 
-        // 8.4. Crear rol de Punto de Venta (sin permisos o con permisos específicos)
-        await tenantDb.role.create({
-          data: {
-            name: 'point_sale',
-            description: 'Role for point of sale users',
-            scope: 'STATION',
-            permissions: {
-              create: pointSalePermissions.map((permission) => ({
-                permissionId: permission.id,
-                grantedAt: new Date(),
-                grantedBy: 1,
-              })),
+        for (const roleConfig of rolesToCreate) {
+          const rolePermissions = await tenantDb.permission.findMany({
+            where: {
+              resource: roleConfig.resource,
+              action: { in: roleConfig.actions },
+              isActive: true,
             },
-          },
-        });
+          });
+
+          await tenantDb.role.create({
+            data: {
+              name: roleConfig.name,
+              description: roleConfig.description,
+              scope: roleConfig.scope as any,
+              permissions: {
+                create: rolePermissions.map((permission) => ({
+                  permissionId: permission.id,
+                  grantedAt: new Date(),
+                  grantedBy: 1,
+                })),
+              },
+            },
+          });
+
+          this.logger.log(`Rol ${roleConfig.name} creado con ${rolePermissions.length} permisos`);
+        }
 
         // 9. Usar el servicio de usuarios para crear el usuario administrador
         const user = await this.usersService.create({
@@ -163,7 +181,7 @@ FLUSH PRIVILEGES;
           blood_type: 'No especificado',
           emergency_number: 'No especificado',
           client_id: clientId,
-          id_roles: [adminRole.id], // Assign the administrator role
+          id_roles: [adminRole.id],
         }, clientId);
 
         //8.1 crear estacion Main Store

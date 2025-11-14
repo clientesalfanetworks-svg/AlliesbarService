@@ -113,53 +113,64 @@ ensure_system_default_user() {
   fi
 }
 
-# Función para asegurar que exista el rol point_sale en cada cliente
-ensure_point_sale_role() {
+# Función genérica para crear roles
+create_role_if_not_exists() {
   local DB_USER=$1
   local DB_PASS=$2
   local DB_HOST=$3
   local DB_PORT=$4
   local DB_NAME=$5
   local CLIENT_ID=$6
+  local ROLE_NAME=$7
+  local ROLE_DESC=$8
+  local ROLE_SCOPE=$9
+  local RESOURCE=${10}
+  local ACTIONS=${11}
   
-  echo "🔍 Verificando si existe rol 'point_sale' en cliente $CLIENT_ID..."
+  echo "🔍 Verificando si existe rol '$ROLE_NAME' en cliente $CLIENT_ID..."
   
   # Verificar si existe el rol
-  ROLE_EXISTS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT COUNT(*) FROM Role WHERE name='point_sale';" 2>/dev/null || echo "0")
+  ROLE_EXISTS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT COUNT(*) FROM Role WHERE name='$ROLE_NAME';" 2>/dev/null || echo "0")
   
   if [ "$ROLE_EXISTS" = "0" ] || [ -z "$ROLE_EXISTS" ]; then
-    echo "⚙️ Creando rol 'point_sale' con permisos básicos..."
+    echo "⚙️ Creando rol '$ROLE_NAME'..."
     
-    # Obtener permisos de point-sale (create y read)
-    PERMISSIONS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Permission WHERE resource='point-sale' AND action IN ('create', 'read','update', 'delete') AND isActive=1;" 2>/dev/null)
+    # Construir la condición SQL para las acciones
+    ACTION_CONDITION=""
+    if [ -n "$ACTIONS" ]; then
+      ACTION_CONDITION="AND action IN ($ACTIONS)"
+    fi
+    
+    # Obtener permisos según el recurso y acciones
+    PERMISSIONS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Permission WHERE resource='$RESOURCE' $ACTION_CONDITION AND isActive=1;" 2>/dev/null)
     
     if [ -z "$PERMISSIONS" ]; then
-      echo "⚠️ No se encontraron permisos para 'point-sale'. El rol se creará sin permisos."
+      echo "⚠️ No se encontraron permisos para '$RESOURCE'. El rol se creará sin permisos."
       /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "
         INSERT INTO Role (name, description, scope, createdAt, updatedAt) 
-        VALUES ('point_sale', 'Role for point of sale users', 'STATION', NOW(3), NOW(3));" 2>/dev/null
+        VALUES ('$ROLE_NAME', '$ROLE_DESC', '$ROLE_SCOPE', NOW(3), NOW(3));" 2>/dev/null
       
       if [ $? -eq 0 ]; then
-        echo "✅ Rol 'point_sale' creado exitosamente (sin permisos)"
+        echo "✅ Rol '$ROLE_NAME' creado exitosamente (sin permisos)"
       else
-        echo "❌ Error al crear rol 'point_sale'"
+        echo "❌ Error al crear rol '$ROLE_NAME'"
       fi
     else
       # Crear el rol primero
       /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "
         INSERT INTO Role (name, description, scope, createdAt, updatedAt) 
-        VALUES ('point_sale', 'Role for point of sale users', 'STATION', NOW(3), NOW(3));" 2>/dev/null
+        VALUES ('$ROLE_NAME', '$ROLE_DESC', '$ROLE_SCOPE', NOW(3), NOW(3));" 2>/dev/null
       
       if [ $? -ne 0 ]; then
-        echo "❌ Error al crear rol 'point_sale'"
+        echo "❌ Error al crear rol '$ROLE_NAME'"
         return 1
       fi
       
       # Obtener el ID del rol recién creado
-      ROLE_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Role WHERE name='point_sale' LIMIT 1;" 2>/dev/null)
+      ROLE_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Role WHERE name='$ROLE_NAME' LIMIT 1;" 2>/dev/null)
       
       if [ -n "$ROLE_ID" ]; then
-        echo "✅ Rol 'point_sale' creado con ID: $ROLE_ID"
+        echo "✅ Rol '$ROLE_NAME' creado con ID: $ROLE_ID"
         echo "🔗 Asignando permisos al rol..."
         
         # Asignar cada permiso al rol
@@ -174,14 +185,126 @@ ensure_point_sale_role() {
           fi
         done
         
-        echo "✅ Asignados $PERMISSION_COUNT permisos al rol 'point_sale'"
+        echo "✅ Asignados $PERMISSION_COUNT permisos al rol '$ROLE_NAME'"
       else
         echo "❌ No se pudo obtener el ID del rol creado"
       fi
     fi
   else
-    echo "✅ Rol 'point_sale' ya existe en cliente $CLIENT_ID"
+    echo "✅ Rol '$ROLE_NAME' ya existe en cliente $CLIENT_ID"
   fi
+}
+
+# Función para asegurar que existan todos los roles necesarios
+ensure_all_roles() {
+  local DB_USER=$1
+  local DB_PASS=$2
+  local DB_HOST=$3
+  local DB_PORT=$4
+  local DB_NAME=$5
+  local CLIENT_ID=$6
+  
+  echo "🎭 Verificando y creando todos los roles necesarios para cliente $CLIENT_ID..."
+  
+  #  Rol de Punto de Venta (Point Sale)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "point_sale" \
+    "Role for point of sale users" \
+    "STATION" \
+    "point-sale" \
+    "'create', 'read', 'update', 'delete'"
+  
+  # Rol de Inventario (Inventory Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "inventory_manager" \
+    "Inventory management role" \
+    "STATION" \
+    "inventory" \
+    "'create', 'read', 'delete', 'courtesy', 'broken', 'checkout'"
+  
+  
+  # Rol de Botellas (Bottle Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "bottle_manager" \
+    "Role for bottle management" \
+    "GLOBAL" \
+    "bottle" \
+    "'create', 'read', 'update', 'delete', 'synchronize'"
+  
+  # Rol de Usuarios (User Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "user_manager" \
+    "User management role" \
+    "GLOBAL" \
+    "user" \
+    "'create', 'read', 'update', 'delete'"
+  
+  # Rol de Estaciones (Station Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "outlets_manager" \
+    "Outlets management role" \
+    "REGIONAL" \
+    "station" \
+    "'create', 'read', 'update', 'delete'"
+  
+  #  Rol de Eventos (Event Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "event_manager" \
+    "Event management role" \
+    "REGIONAL" \
+    "event" \
+    "'create', 'read', 'update', 'delete'"
+  
+  # Rol de Clientes (Customer Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "customer_manager" \
+    "Customer management role" \
+    "GLOBAL" \
+    "customer" \
+    "'create'"
+  
+  
+  # Rol de Bebidas (Drink Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "drink_manager" \
+    "drinks management role" \
+    "GLOBAL" \
+    "drink" \
+    "'create', 'read', 'update', 'delete'"
+  
+  # Rol de Configuración (Configuration Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "config_manager" \
+    "Configuration management role" \
+    "GLOBAL" \
+    "configuration" \
+    "'create', 'read', 'update', 'delete'"
+  
+  # Rol de Proveedores (Supplier Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "supplier_manager" \
+    "Supplier management role" \
+    "GLOBAL" \
+    "supplier" \
+    "'create', 'read', 'update', 'delete'"
+  
+  # Rol de Menú de Cócteles (Cocktail Menu Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "cocktail_manager" \
+    "Cocktail management role" \
+    "GLOBAL" \
+    "cocktail-menu" \
+    "'create', 'read', 'update'"
+  
+  # Rol de Insumos (Supplies Manager)
+  create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
+    "supplies_manager" \
+    "Supplies management role" \
+    "STATION" \
+    "supplies" \
+    "'create', 'read', 'update', 'delete'"
+  
+  echo "✅ Verificación de roles completada para cliente $CLIENT_ID"
 }
 
 # Ejecutar verificación de usuario antes de continuar
@@ -310,11 +433,9 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                     echo "🔄 Restaurando datos en el nuevo esquema..."
                     
                     # Restaurar datos de columnas afectadas si existe un campo equivalente o alternativo
-                    # Por ejemplo, para WebAuthnCredential:
                     if [ -f "$DATA_DIR/WebAuthnCredential_credentialId_data.csv" ]; then
                         echo "  🔄 Restaurando datos de WebAuthnCredential.credentialId a WebAuthnCredential.publicKey"
                         while IFS=, read -r id credentialId; do
-                            # Solo actualizar si la columna tiene un valor diferente a publicKey
                             /usr/bin/mariadb -u$DB_USER -p$DB_PASS -h$DB_HOST -P$DB_PORT $DB_NAME \
                                 -e "UPDATE WebAuthnCredential SET publicKey = '$credentialId' WHERE id = $id AND publicKey != '$credentialId'"
                         done < "$DATA_DIR/WebAuthnCredential_credentialId_data.csv"
@@ -339,8 +460,8 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                   echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
                 fi
 
-                # Verificar y crear rol point_sale si no existe
-                ensure_point_sale_role "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
+                # Verificar y crear todos los roles necesarios
+                ensure_all_roles "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
 
                 ((SUCCESS_COUNT++))
             else
@@ -376,8 +497,8 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                   echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
                 fi
 
-                # Verificar y crear rol point_sale si no existe
-                ensure_point_sale_role "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
+                # Verificar y crear todos los roles necesarios
+                ensure_all_roles "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
 
                 ((SUCCESS_COUNT++))
             else

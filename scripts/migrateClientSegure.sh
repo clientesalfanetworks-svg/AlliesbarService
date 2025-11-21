@@ -206,7 +206,7 @@ ensure_all_roles() {
   
   echo "🎭 Verificando y creando todos los roles necesarios para cliente $CLIENT_ID..."
   
-  #  Rol de Punto de Venta (Point Sale)
+  # Rol de Punto de Venta (Point Sale)
   create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
     "point_sale" \
     "Role for point of sale users" \
@@ -221,7 +221,6 @@ ensure_all_roles() {
     "STATION" \
     "inventory" \
     "'create', 'read', 'delete', 'courtesy', 'broken', 'checkout'"
-  
   
   # Rol de Botellas (Bottle Manager)
   create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
@@ -247,7 +246,7 @@ ensure_all_roles() {
     "station" \
     "'create', 'read', 'update', 'delete'"
   
-  #  Rol de Eventos (Event Manager)
+  # Rol de Eventos (Event Manager)
   create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
     "event_manager" \
     "Event management role" \
@@ -262,7 +261,6 @@ ensure_all_roles() {
     "GLOBAL" \
     "customer" \
     "'create'"
-  
   
   # Rol de Bebidas (Drink Manager)
   create_role_if_not_exists "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID" \
@@ -305,6 +303,73 @@ ensure_all_roles() {
     "'create', 'read', 'update', 'delete'"
   
   echo "✅ Verificación de roles completada para cliente $CLIENT_ID"
+}
+
+# Función para asegurar que exista un proveedor genérico
+ensure_generic_supplier() {
+  local DB_USER=$1
+  local DB_PASS=$2
+  local DB_HOST=$3
+  local DB_PORT=$4
+  local DB_NAME=$5
+  local CLIENT_ID=$6
+  
+  echo "🔍 Verificando si existe proveedor genérico en cliente $CLIENT_ID..."
+  
+  # Verificar si existe el proveedor
+  SUPPLIER_EXISTS=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT COUNT(*) FROM Suppliers WHERE name='Generic Supplier';" 2>/dev/null || echo "0")
+  
+  if [ "$SUPPLIER_EXISTS" = "0" ] || [ -z "$SUPPLIER_EXISTS" ]; then
+    echo "⚙️ Creando proveedor genérico..."
+    
+    # Obtener el primer usuario disponible para asignar como creador
+    USER_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e 'SELECT id FROM `User` ORDER BY id LIMIT 1;' 2>/dev/null)
+    
+    if [ -z "$USER_ID" ]; then
+      echo "⚠️ No se encontró usuario para asignar id_user al proveedor; se usará 1 por defecto"
+      USER_ID=1
+    fi
+    
+    # Crear el proveedor genérico con todos los campos requeridos
+    /usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -e "
+      INSERT INTO Suppliers (
+        name, 
+        person_contact, 
+        phone, 
+        email, 
+        address, 
+        city, 
+        country, 
+        rfc_nif, 
+        id_user, 
+        createdAt, 
+        updatedAt
+      ) VALUES (
+        'Generic Supplier',
+        'Contact Person',
+        '+1234567890',
+        'contact@genericsupplier.com',
+        'Main Street 123',
+        'City',
+        'Country',
+        'RFC000000XXX',
+        $USER_ID,
+        NOW(3),
+        NOW(3)
+      );" 2>/dev/null
+    
+    # Verificar si se creó correctamente
+    SUPPLIER_EXISTS_NOW=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT COUNT(*) FROM Suppliers WHERE name='Generic Supplier';" 2>/dev/null || echo "0")
+    
+    if [ "$SUPPLIER_EXISTS_NOW" != "0" ]; then
+      SUPPLIER_ID=$(/usr/bin/mariadb -u"$DB_USER" -p"$DB_PASS" -h"$DB_HOST" -P"$DB_PORT" "$DB_NAME" -sN -e "SELECT id FROM Suppliers WHERE name='Generic Supplier' LIMIT 1;" 2>/dev/null)
+      echo "✅ Proveedor genérico creado exitosamente con ID: $SUPPLIER_ID"
+    else
+      echo "❌ No se pudo crear el proveedor genérico"
+    fi
+  else
+    echo "✅ Proveedor genérico ya existe en cliente $CLIENT_ID"
+  fi
 }
 
 # Ejecutar verificación de usuario antes de continuar
@@ -460,6 +525,9 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                   echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
                 fi
 
+                # Verificar y crear proveedor genérico si no existe
+                ensure_generic_supplier "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
+
                 # Verificar y crear todos los roles necesarios
                 ensure_all_roles "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
 
@@ -496,6 +564,9 @@ while IFS=$'\t' read -r CLIENT_ID URL_DB; do
                 else
                   echo "ℹ️ Ya existe(n) $CONFIG_COUNT configuración(es); no se crea ninguna por defecto."
                 fi
+
+                # Verificar y crear proveedor genérico si no existe
+                ensure_generic_supplier "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"
 
                 # Verificar y crear todos los roles necesarios
                 ensure_all_roles "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME" "$CLIENT_ID"

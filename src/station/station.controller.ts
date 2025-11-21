@@ -94,7 +94,7 @@ export class StationController {
   })
   @ApiQuery({
     name: 'isActive',
-    required: true,
+    required: false,
     type: Boolean,
   })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })

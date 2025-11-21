@@ -184,6 +184,21 @@ FLUSH PRIVILEGES;
           id_roles: [adminRole.id],
         }, clientId);
 
+        //9.1 crear  proveedor generico
+        await tenantDb.suppliers.create({
+          data: {
+            name: "Generic Supplier",
+            person_contact:"Contact Person",
+            phone:"+1234567890",
+            email:"contact@genericsupplier.com",
+            address:"123 Supplier St, City, Country",
+            city:"City",
+            country:"Country",
+            rfc_nif:"N/A",
+            id_user: user.id,
+          }
+        })
+
         //8.1 crear estacion Main Store
         await tenantDb.typeStation.create({
           data: {

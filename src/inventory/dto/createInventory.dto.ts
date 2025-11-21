@@ -43,7 +43,6 @@ export default class CreateInventoryDto {
     quantity: number;
 
     @IsNumber()
-    @IsPositive()
     @IsOptional()
     @ApiProperty({
         description: 'Cost of the bottle',
@@ -53,7 +52,6 @@ export default class CreateInventoryDto {
     sale_price?: number;
 
     @IsNumber()
-    @IsPositive()
     @IsOptional()
     @ApiProperty({
         description: 'Cost of the bottle',

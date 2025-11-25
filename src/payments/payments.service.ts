@@ -14,7 +14,7 @@ export class PaymentsService {
   private stripe: Stripe;
 
   private readonly PLAN_PRICES = {
-    monthly: 1,
+    monthly: 250,
   };
 
   constructor(

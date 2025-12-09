@@ -15,6 +15,8 @@ import {
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { Request } from 'express';
+import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('payments')
 export class PaymentsController {
@@ -50,9 +52,11 @@ export class PaymentsController {
     return this.paymentsService.handleStripeWebhook(signature, req.rawBody);
   }
 
-  @Delete('subscription/cancel/:clientId')
-  cancelSubscription(@Param('clientId') clientId: number) {
-    return this.paymentsService.cancelSubscription(clientId);
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Delete('subscription/cancel/')
+  cancelSubscription(@Req() req: any) {
+    return this.paymentsService.cancelSubscription(req.user.clientId);
   }
 
   @Post('subscription/reactivate/:clientId')

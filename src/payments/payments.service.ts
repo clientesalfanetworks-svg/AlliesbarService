@@ -13,8 +13,16 @@ export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
   private stripe: Stripe;
 
+  // ✅ AGREGAR PLAN ANUAL
   private readonly PLAN_PRICES = {
     monthly: 250,
+    yearly: 2850, // 250 * 12 = 3000 - 5% descuento = 2850
+  };
+
+  // ✅ DÍAS POR TIPO DE PLAN
+  private readonly PLAN_DAYS = {
+    monthly: 30,
+    yearly: 365,
   };
 
   constructor(
@@ -40,6 +48,11 @@ export class PaymentsService {
         throw new BadRequestException('Debe proporcionar client_id o new_client');
       }
 
+      // ✅ VALIDAR QUE EL PLAN TYPE SEA VÁLIDO
+      if (!this.PLAN_PRICES[plan_type]) {
+        throw new BadRequestException(`Plan type inválido: ${plan_type}. Use 'monthly' o 'yearly'`);
+      }
+
       let clientName = '';
       let clientEmail = '';
       let isNewClient = false;
@@ -56,8 +69,6 @@ export class PaymentsService {
         clientName = client.name;
         clientEmail = client.email;
       } else if (new_client) {
-        // ✅ VALIDAR EMAIL, WHATSAPP y NOMBRE ANTES DE CREAR CHECKOUT
-        
         // Verificar si el email ya existe
         const existingClientByEmail = await this.prisma.client.findUnique({
           where: { email: new_client.email },
@@ -99,20 +110,25 @@ export class PaymentsService {
         isNewClient = true;
       }
 
+      // ✅ OBTENER PRECIO Y DÍAS SEGÚN EL PLAN
       const amount = this.PLAN_PRICES[plan_type];
-      const daysToAdd = 30;
+      const daysToAdd = this.PLAN_DAYS[plan_type];
+
+      // ✅ CONFIGURAR INTERVALO SEGÚN EL PLAN
+      const recurringInterval = plan_type === 'yearly' ? 'year' : 'month';
+      const planName = plan_type === 'yearly' ? 'Annual Subscription' : 'Monthly Subscription';
 
       // Crear el precio de suscripción
       const price = await this.stripe.prices.create({
         unit_amount: Math.round(amount * 100),
         currency: 'usd',
-        recurring: { interval: 'month' },
+        recurring: { interval: recurringInterval },
         product_data: {
-          name: `Suscripción Mensual - AlliesBar`,
+          name: planName,
         },
       });
 
-      // Crear Checkout Session (SOLO suscripción)
+      // Crear Checkout Session
       const session = await this.stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         customer_email: clientEmail,
@@ -136,7 +152,7 @@ export class PaymentsService {
         },
       });
 
-      this.logger.log(`Checkout Session creado: ${session.id}`);
+      this.logger.log(`Checkout Session creado: ${session.id} - Plan: ${plan_type}`);
 
       return {
         success: true,
@@ -147,6 +163,7 @@ export class PaymentsService {
         plan_type,
         days: daysToAdd,
         is_new_client: isNewClient,
+        discount: plan_type === 'yearly' ? '5%' : null,
       };
     } catch (error) {
       this.logger.error(`Error al crear Checkout Session: ${error.message}`);
@@ -227,7 +244,7 @@ export class PaymentsService {
           );
 
           finalClientId = (newClient as any).id;
-          this.logger.log(`Cliente creado con ID: ${finalClientId}`);
+          this.logger.log(`Cliente creado con ID: ${finalClientId} - Plan: ${plan_type}`);
         } else {
           finalClientId = parseInt(client_id);
 
@@ -244,9 +261,9 @@ export class PaymentsService {
               stripe_subscription_id: stripeSubscriptionId,
             },
           });
-        }
 
-        this.logger.log(`Suscripción activada para cliente ${finalClientId}`);
+          this.logger.log(`Cliente ${finalClientId} actualizado - Plan: ${plan_type}`);
+        }
 
         return {
           success: true,
@@ -255,7 +272,7 @@ export class PaymentsService {
           license,
           validity_date: validityDate,
           plan_type,
-          message: 'Suscripción activada exitosamente',
+          message: `Suscripción ${plan_type === 'yearly' ? 'anual' : 'mensual'} activada exitosamente`,
         };
       }
 
@@ -270,40 +287,89 @@ export class PaymentsService {
     }
   }
 
-  // Cancelar suscripción (no eliminar cliente)
+  // ...existing code... (cancelSubscription permanece igual)
+
   async cancelSubscription(clientId: number) {
     const client = await this.prisma.client.findUnique({
       where: { id: clientId },
     });
-
-    if (!client || !client.stripe_subscription_id) {
-      throw new NotFoundException('Cliente o suscripción no encontrada');
+    
+    if (!client) {
+      throw new NotFoundException('Client not found');
     }
 
-    // Cancelar en Stripe (al final del período actual)
-    await this.stripe.subscriptions.cancel(client.stripe_subscription_id);
+    if (!client.stripe_subscription_id) {
+      throw new BadRequestException('The client does not have an active subscription to cancel.');
+    }
 
-    // Actualizar estado del cliente
-    await this.prisma.client.update({
-      where: { id: clientId },
-      data: {
-        statusClient: Status.INACTIVE,
-        validity_date: new Date(),
-        validity_time: new Date().toTimeString().split(' ')[0],
-      },
-    });
+    try {
+      const subscription = await this.stripe.subscriptions.retrieve(
+        client.stripe_subscription_id
+      );
 
-    await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
-    this.logger.log(`Suscripción cancelada para cliente ${clientId}`);
+      if (subscription.status === 'canceled') {
+        this.logger.warn(`The subcription${client.stripe_subscription_id} was already canceled previously.`);
+        
+        await this.prisma.client.update({
+          where: { id: clientId },
+          data: {
+            statusClient: Status.INACTIVE,
+            stripe_subscription_id: null,
+          },
+        });
 
-    return {
-      success: true,
-      message: 'Suscripción cancelada. El acceso permanecerá activo hasta el final del período de facturación.',
-    };
+        return {
+          success: true,
+          message: 'The subscription was already canceled previously.',
+        };
+      }
+
+      await this.stripe.subscriptions.cancel(client.stripe_subscription_id);
+
+      await this.prisma.client.update({
+        where: { id: clientId },
+        data: {
+          statusClient: Status.INACTIVE,
+          validity_date: new Date(),
+          validity_time: new Date().toTimeString().split(' ')[0],
+        },
+      });
+
+      await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
+      this.logger.log(`Canceled subscription for customer${clientId}`);
+
+      return {
+        success: true,
+        message: 'Canceled subscription. Access will remain active until the end of the billing period.',
+      };
+
+    } catch (error) {
+      if (error.code === 'resource_missing') {
+        this.logger.warn(`Suscription ${client.stripe_subscription_id} not found on Stripe. Cleaning local data...`);
+        
+        await this.prisma.client.update({
+          where: { id: clientId },
+          data: {
+            statusClient: Status.INACTIVE,
+            stripe_subscription_id: null,
+            validity_date: new Date(),
+            validity_time: new Date().toTimeString().split(' ')[0],
+          },
+        });
+
+        return {
+          success: true,
+          message: 'The subscription no longer exists on Stripe. Updated data.',
+        };
+      }
+
+      this.logger.error(`Error canceling subscription: ${error.message}`);
+      throw error;
+    }
   }
 
-  // Reactivar suscripción (crear una nueva)
-  async reactivateSubscription(clientId: number) {
+  // ✅ MODIFICAR reactivateSubscription PARA PERMITIR ELEGIR PLAN
+  async reactivateSubscription(clientId: number, planType: 'monthly' | 'yearly' = 'monthly') {
     const client = await this.prisma.client.findUnique({
       where: { id: clientId },
     });
@@ -312,14 +378,19 @@ export class PaymentsService {
       throw new NotFoundException('Cliente no encontrado');
     }
 
-    // Crear nuevo checkout para reactivar
+    if (!this.PLAN_PRICES[planType]) {
+      throw new BadRequestException(`Plan type inválido: ${planType}`);
+    }
+
     const createDto: CreatePaymentDto = {
       client_id: clientId,
-      plan_type: 'monthly',
+      plan_type: planType,
     };
 
     return this.create(createDto);
   }
+
+  // ...existing code... (webhook handlers permanecen igual)
 
   async handleStripeWebhook(signature: string, rawBody: Buffer) {
     const webhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET');
@@ -369,6 +440,7 @@ export class PaymentsService {
     return { received: true };
   }
 
+  // ✅ MODIFICAR handleInvoicePaymentSucceeded PARA MANEJAR RENOVACIONES ANUALES
   private async handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
     const subscriptionId = (invoice as any).subscription as string;
     if (!subscriptionId) return;
@@ -389,9 +461,13 @@ export class PaymentsService {
       return;
     }
 
-    // Solo enviar correo si es una renovación
+    // ✅ OBTENER EL PLAN DESDE LA SUSCRIPCIÓN
+    const subscription = await this.stripe.subscriptions.retrieve(subscriptionId);
+    const interval = subscription.items.data[0]?.price?.recurring?.interval;
+    const daysToAdd = interval === 'year' ? 365 : 30;
+
     const currentDate = new Date();
-    const newValidityDate = new Date(currentDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const newValidityDate = new Date(currentDate.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
 
     await this.prisma.client.update({
       where: { id: client.id },
@@ -416,7 +492,7 @@ export class PaymentsService {
       invoiceUrl
     );
 
-    this.logger.log(`Suscripción renovada para cliente ${client.id} hasta ${newValidityDate}. Correo enviado.`);
+    this.logger.log(`Suscripción ${interval === 'year' ? 'anual' : 'mensual'} renovada para cliente ${client.id} hasta ${newValidityDate}`);
   }
 
   private async handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
@@ -444,7 +520,15 @@ export class PaymentsService {
       where: { stripe_subscription_id: subscription.id },
     });
 
-    if (!client) return;
+    if (!client) {
+      this.logger.warn(`Cliente no encontrado para suscripción ${subscription.id}`);
+      return;
+    }
+
+    if (client.statusClient === Status.INACTIVE && !client.stripe_subscription_id) {
+      this.logger.log(`Cliente ${client.id} ya estaba marcado como inactivo`);
+      return;
+    }
 
     await this.prisma.client.update({
       where: { id: client.id },
@@ -454,6 +538,7 @@ export class PaymentsService {
         stripe_subscription_id: null,
       },
     });
+    
     await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
     this.logger.log(`Suscripción cancelada para cliente ${client.id}. Cliente desactivado.`);
   }
@@ -463,12 +548,27 @@ export class PaymentsService {
       where: { stripe_subscription_id: subscription.id },
     });
 
-    if (!client) return;
+    if (!client) {
+      this.logger.warn(`Cliente no encontrado para suscripción ${subscription.id}`);
+      return;
+    }
+
+    const needsUpdate = 
+      (subscription.status === 'canceled' && client.statusClient !== Status.INACTIVE) ||
+      (subscription.status === 'active' && client.statusClient !== Status.ACTIVE);
+
+    if (!needsUpdate) {
+      this.logger.log(`Cliente ${client.id} ya tiene el estado correcto: ${client.statusClient}`);
+      return;
+    }
 
     if (subscription.status === 'canceled' || subscription.status === 'paused') {
       await this.prisma.client.update({
         where: { id: client.id },
-        data: { statusClient: Status.INACTIVE },
+        data: { 
+          statusClient: Status.INACTIVE,
+          stripe_subscription_id: null 
+        },
       });
       await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
     } else if (subscription.status === 'active') {

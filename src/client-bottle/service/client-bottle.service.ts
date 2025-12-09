@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { TenantPrismaService } from '../prisma/tenant-prisma.service';
-import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
-import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
+import { TenantPrismaService } from '../../prisma/tenant-prisma.service';
+import { CreateClientBottleDto } from '../dto/create-client-bottle.dto';
+import { UpdateClientBottleDto } from '../dto/update-client-bottle.dto';
 import { BottleLabelService } from 'src/bottle-label/bottle-label.service';
 import { randomInt } from 'crypto';
 import { CounterService } from 'src/counter/counter.service';

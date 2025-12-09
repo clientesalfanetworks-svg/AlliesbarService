@@ -33,33 +33,39 @@ export class NewClientDataDto {
   @IsString()
   city: string;
 }
+export enum PlanType {
+  MONTHLY = 'monthly',
+  YEARLY = 'yearly',
+}
 
 export class CreatePaymentDto {
-  @ApiProperty({ 
-    description: 'ID del cliente existente (opcional si es cliente nuevo)', 
+
+
+  @ApiProperty({
+    description: 'ID del cliente existente (opcional si es cliente nuevo)',
     example: 1,
-    required: false 
+    required: false
   })
   @IsOptional()
   @IsNumber()
   client_id?: number;
 
-  @ApiProperty({ 
-    description: 'Datos del nuevo cliente (requerido si no hay client_id)', 
+  @ApiProperty({
+    description: 'Datos del nuevo cliente (requerido si no hay client_id)',
     type: NewClientDataDto,
-    required: false 
+    required: false
   })
   @IsOptional()
   @ValidateNested()
   @Type(() => NewClientDataDto)
   new_client?: NewClientDataDto;
 
-  @ApiProperty({ 
-    description: 'Tipo de plan a suscribirse', 
-    example: 'monthly', 
-    enum: ['monthly'] 
+  @ApiProperty({
+    description: 'Tipo de plan de suscripción',
+    enum: PlanType,
+    default: PlanType.MONTHLY
   })
-  @IsNotEmpty()
-  @IsString()
-  plan_type: 'monthly';
+  @IsEnum(PlanType)
+  plan_type: 'monthly' | 'yearly';
 }
+

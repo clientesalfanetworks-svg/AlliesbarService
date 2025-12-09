@@ -12,7 +12,7 @@ import {
   NotFoundException,
   ValidationPipe
 } from '@nestjs/common';
-import { ClientBottleService } from './client-bottle.service';
+import { ClientBottleService } from './service/client-bottle.service';
 import { CreateClientBottleDto } from './dto/create-client-bottle.dto';
 import { UpdateClientBottleDto } from './dto/update-client-bottle.dto';
 import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';

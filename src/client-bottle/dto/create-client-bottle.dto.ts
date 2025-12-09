@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger"
 import { CategoryBottle, Color, TypeBottle } from "@prisma/client"
-import { IsDateString, IsEnum, IsNumber, IsOptional, IsString } from "class-validator"
+import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, Matches } from "class-validator"
 
 
 
@@ -20,17 +20,17 @@ export class CreateClientBottleDto {
         message: `category must be one of the following values: ${Object.values(CategoryBottle).join(', ')}`
     })
     category: CategoryBottle
-    
+
     @ApiProperty({ example: 'Brand Name', description: 'Brand of the bottle' })
     @IsString()
     brand: string
-    
-     @ApiProperty({ example: `${Object.values(Color).join(', ')}`, description: 'Color of the bottle' })
+
+    @ApiProperty({ example: `${Object.values(Color).join(', ')}`, description: 'Color of the bottle' })
     @IsEnum(Color, {
         message: `color must be one of the following values: ${Object.values(Color).join(', ')}`
-    }) 
+    })
     color: Color
-    
+
     @ApiProperty({ example: '750', description: 'Volume in milliliters' })
     @IsNumber()
     milliliters: number
@@ -42,7 +42,7 @@ export class CreateClientBottleDto {
     @ApiProperty({ example: 'France', description: 'Country of origin' })
     @IsString()
     countryOfOrigin: string
-    
+
     @ApiProperty({ example: '2023-10-01', description: 'Date in YYYY-MM-DD format' })
     @IsString()
     manufacture: string
@@ -55,10 +55,15 @@ export class CreateClientBottleDto {
     @IsString()
     QRCode: string
 
-    @ApiProperty({ example: '2023-10-01', description: 'Date in YYYY-MM-DD format' })
-    @IsDateString({ strict: true }, { message: 'productionDate must be a valid date string in YYYY-MM-DD format' })
-    @IsOptional()
-    productionDate: Date;
+    @ApiProperty({
+        description: 'Fecha de producción en formato YYYY-MM-DD',
+        example: '2025-09-03'
+    })
+    @IsString()
+    @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+        message: 'productionDate must be a valid date string in YYYY-MM-DD format'
+    })
+    productionDate: string
 
     @ApiProperty({ example: 'https://example.com/photo.png', description: 'Photo URL of the bottle' })
     @IsString()

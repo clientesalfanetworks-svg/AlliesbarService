@@ -40,7 +40,7 @@ export class PaymentsService {
     });
   }
 
-  async create(createPaymentDto: CreatePaymentDto) {
+  async create(createPaymentDto: CreatePaymentDto, isReactivation: boolean = false) {
     try {
       const { client_id, new_client, plan_type } = createPaymentDto;
 
@@ -128,19 +128,29 @@ export class PaymentsService {
         },
       });
 
+      // ✅ CONFIGURAR URLS SEGÚN SI ES REACTIVACIÓN O PAGO INICIAL
+      const successUrl = isReactivation
+        ? `${this.configService.get('FRONTEND_URL')}/reactivate-subscription?session_id={CHECKOUT_SESSION_ID}&success=true`
+        : `${this.configService.get('FRONTEND_URL')}/payment?session_id={CHECKOUT_SESSION_ID}`;
+      
+      const cancelUrl = isReactivation
+        ? `${this.configService.get('FRONTEND_URL')}/reactivate-subscription?cancel=true`
+        : `${this.configService.get('FRONTEND_URL')}/payment?cancel`;
+
       // Crear Checkout Session
       const session = await this.stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         customer_email: clientEmail,
         mode: 'subscription',
         line_items: [{ price: price.id, quantity: 1 }],
-        success_url: `${this.configService.get('FRONTEND_URL')}/payment?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${this.configService.get('FRONTEND_URL')}/payment?cancel`,
+        success_url: successUrl,
+        cancel_url: cancelUrl,
         metadata: {
           client_id: client_id?.toString() || 'NEW',
           plan_type,
           days: daysToAdd.toString(),
           is_new_client: isNewClient.toString(),
+          is_reactivation: isReactivation.toString(), // Nuevo campo
           ...(isNewClient && new_client && {
             new_client_name: new_client.name,
             new_client_email: new_client.email,
@@ -152,7 +162,7 @@ export class PaymentsService {
         },
       });
 
-      this.logger.log(`Checkout Session creado: ${session.id} - Plan: ${plan_type}`);
+      this.logger.log(`Checkout Session creado: ${session.id} - Plan: ${plan_type} - Reactivación: ${isReactivation}`);
 
       return {
         success: true,
@@ -163,6 +173,7 @@ export class PaymentsService {
         plan_type,
         days: daysToAdd,
         is_new_client: isNewClient,
+        is_reactivation: isReactivation,
         discount: plan_type === 'yearly' ? '5%' : null,
       };
     } catch (error) {
@@ -245,18 +256,26 @@ export class PaymentsService {
 
           finalClientId = (newClient as any).id;
           
-          // Actualizar con subscription_end_date
+          // Actualizar con subscription_end_date y plan_type
           await this.prisma.client.update({
             where: { id: finalClientId },
             data: {
               subscription_end_date: validityDate,
               status_subscription: StatusSubscription.PAID,
+              plan_type: plan_type, // Guardar tipo de plan
             },
           });
           
           this.logger.log(`Cliente creado con ID: ${finalClientId} - Plan: ${plan_type} - Finaliza: ${validityDate.toISOString()}`);
         } else {
           finalClientId = parseInt(client_id);
+
+          // Verificar si es una reactivación (cliente tenía status_subscription CANCELLED)
+          const previousClient = await this.prisma.client.findUnique({
+            where: { id: finalClientId },
+          });
+          
+          const isReactivation = previousClient?.status_subscription === StatusSubscription.CANCELLED;
 
           await this.prisma.client.update({
             where: { id: finalClientId },
@@ -269,10 +288,25 @@ export class PaymentsService {
               statusClient: Status.ACTIVE,
               status_subscription: StatusSubscription.PAID,
               subscription_end_date: validityDate, // Guardar fecha de finalización
+              plan_type: plan_type, // Guardar tipo de plan
               stripe_customer_id: stripeCustomerId,
               stripe_subscription_id: stripeSubscriptionId,
             },
           });
+
+          // Enviar email de reactivación si corresponde
+          if (isReactivation && previousClient) {
+            const amount = this.PLAN_PRICES[plan_type];
+            await this.mailService.sendSubscriptionReactivatedEmail(
+              previousClient.email,
+              previousClient.name,
+              plan_type,
+              validityDate,
+              amount,
+              'usd'
+            );
+            this.logger.log(`Email de reactivación enviado para cliente ${finalClientId}`);
+          }
 
           this.logger.log(`Cliente ${finalClientId} actualizado - Plan: ${plan_type} - Finaliza: ${validityDate.toISOString()}`);
         }
@@ -343,17 +377,29 @@ export class PaymentsService {
         where: { id: clientId },
         data: {
           status_subscription: StatusSubscription.CANCELLED,
+          stripe_subscription_id: null, // Limpiar el subscription ID al cancelar
           // NO cambiamos statusClient ni subscription_end_date
           // El usuario seguirá teniendo acceso hasta que expire subscription_end_date
         },
       });
 
-      await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
-      this.logger.log(`Canceled subscription for customer ${clientId}. Access valid until ${client.validity_date}`);
+      // Enviar email de cancelación con la fecha de finalización
+      const endDate = client.subscription_end_date || client.validity_date || new Date();
+      const reactivationUrl = `${this.configService.get<string>('FRONTEND_URL')}/reactivate`;
+      
+      await this.mailService.sendSubscriptionCancelledEmail(
+        client.email,
+        client.name,
+        endDate,
+        reactivationUrl
+      );
+      
+      this.logger.log(`Canceled subscription for customer ${clientId}. Access valid until ${endDate.toISOString()}`);
 
       return {
         success: true,
         message: 'Canceled subscription. Access will remain active until the end of the billing period.',
+        access_until: endDate,
       };
 
     } catch (error) {
@@ -401,7 +447,8 @@ export class PaymentsService {
       plan_type: planType,
     };
 
-    return this.create(createDto);
+    // ✅ PASAR isReactivation = true PARA USAR URLs CORRECTAS
+    return this.create(createDto, true);
   }
 
   // ...existing code... (webhook handlers permanecen igual)
@@ -479,6 +526,7 @@ export class PaymentsService {
     const subscription = await this.stripe.subscriptions.retrieve(subscriptionId);
     const interval = subscription.items.data[0]?.price?.recurring?.interval;
     const daysToAdd = interval === 'year' ? 365 : 30;
+    const planType = interval === 'year' ? 'yearly' : 'monthly';
 
     const currentDate = new Date();
     const newValidityDate = new Date(currentDate.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
@@ -491,6 +539,7 @@ export class PaymentsService {
         statusClient: Status.ACTIVE,
         status_subscription: StatusSubscription.PAID,
         subscription_end_date: newValidityDate, // Actualizar fecha de finalización en renovaciones
+        plan_type: planType, // Actualizar tipo de plan
       },
     });
 

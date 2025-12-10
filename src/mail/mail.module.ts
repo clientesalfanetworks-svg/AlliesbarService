@@ -5,6 +5,8 @@ import { LicenseService } from './service/license.service';
 import { WelcomeService } from './service/welcome.service';
 import { FailedPaymentService } from './service/failed-payment.service';
 import { PaymentSucceededService } from './service/payment-succeeded.service';
+import { SubscriptionCancelledService } from './service/subscription-cancelled.service';
+import { SubscriptionReactivatedService } from './service/subscription-reactivated.service';
 
 @Module({
   imports: [
@@ -35,14 +37,18 @@ import { PaymentSucceededService } from './service/payment-succeeded.service';
     LicenseService,
     WelcomeService,
     FailedPaymentService,
-    PaymentSucceededService
+    PaymentSucceededService,
+    SubscriptionCancelledService,
+    SubscriptionReactivatedService
   ],
   exports: [
     MailService,
     LicenseService,
     WelcomeService,
     FailedPaymentService,
-    PaymentSucceededService
+    PaymentSucceededService,
+    SubscriptionCancelledService,
+    SubscriptionReactivatedService
   ],
 })
 export class MailModule { }

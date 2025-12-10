@@ -9,6 +9,7 @@ export class SubscriptionCancelledException extends HttpException {
   constructor(
     clientId: number,
     message: string = 'Your subscription has been cancelled',
+    plan_type:string | null,
   ) {
     super(
       {
@@ -17,7 +18,8 @@ export class SubscriptionCancelledException extends HttpException {
         error: 'Subscription Cancelled',
         clientId,
         reactivationUrl: `${process.env.FRONTEND_URL || 'https://alliesbar.com'}/reactivate-subscription`,
-      },
+        plan_type,
+    },
       HttpStatus.PAYMENT_REQUIRED,
     );
   }

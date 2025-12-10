@@ -128,6 +128,7 @@ model Client {
   statusClient           Status?  @default(ACTIVE)
   status_subscription    StatusSubscription? @default(PAID)
   subscription_end_date  DateTime? @db.Date // Fecha en que finaliza la suscripción actual (incluso si está cancelada)
+  plan_type              String?  @default("monthly") // monthly o yearly
   stripe_customer_id     String?  @unique
   stripe_subscription_id String?  @unique
 

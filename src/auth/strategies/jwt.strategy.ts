@@ -41,6 +41,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           db_name: true,
           status_subscription: true,
           subscription_end_date: true,
+          plan_type:true,
         },
       });
 
@@ -63,6 +64,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           throw new SubscriptionCancelledException(
             client.id,
             'Your subscription has been cancelled. Please reactivate your plan to continue.',
+            client.plan_type || 'monthly',
           );
         }
         // Si aún no expira, permitir acceso (continuar con el flujo normal)

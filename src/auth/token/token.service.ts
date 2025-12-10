@@ -68,7 +68,8 @@ export class TokenService {
           url_db: true, 
           db_status: true,
           status_subscription: true,
-          subscription_end_date: true
+          subscription_end_date: true,
+          plan_type:true,
         },
       });
 
@@ -92,6 +93,7 @@ export class TokenService {
           throw new SubscriptionCancelledException(
             client.id,
             'Your subscription has been cancelled. Please reactivate your plan to continue.',
+            client.plan_type
           );
         }
         // Si aún no expira, permitir acceso (continuar con el flujo normal)

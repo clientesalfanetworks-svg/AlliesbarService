@@ -4,6 +4,8 @@ import { WelcomeService } from "./service/welcome.service";
 import { LicenseService } from "./service/license.service";
 import { FailedPaymentService } from "./service/failed-payment.service";
 import { PaymentSucceededService } from "./service/payment-succeeded.service";
+import { SubscriptionCancelledService } from "./service/subscription-cancelled.service";
+import { SubscriptionReactivatedService } from "./service/subscription-reactivated.service";
 
 @Injectable()
 export class MailService {
@@ -13,7 +15,9 @@ export class MailService {
     private welcomeService: WelcomeService,
     private licenseService: LicenseService,
     private failedService: FailedPaymentService,
-    private paymentSucceededService: PaymentSucceededService
+    private paymentSucceededService: PaymentSucceededService,
+    private subscriptionCancelledService: SubscriptionCancelledService,
+    private subscriptionReactivatedService: SubscriptionReactivatedService
   ) { }
 
   async sendUserConfirmation(otp: number, to: string, name: string) {
@@ -51,6 +55,30 @@ export class MailService {
   ) {
     return this.paymentSucceededService.sendPaymentSucceededEmail(
       email, clientName, amount, currency, nextBillingDate, invoiceUrl
+    );
+  }
+
+  async sendSubscriptionCancelledEmail(
+    email: string,
+    clientName: string,
+    endDate: Date,
+    reactivationUrl?: string
+  ) {
+    return this.subscriptionCancelledService.sendSubscriptionCancelledEmail(
+      email, clientName, endDate, reactivationUrl
+    );
+  }
+
+  async sendSubscriptionReactivatedEmail(
+    email: string,
+    clientName: string,
+    planType: string,
+    nextBillingDate: Date,
+    amount: number,
+    currency: string
+  ) {
+    return this.subscriptionReactivatedService.sendSubscriptionReactivatedEmail(
+      email, clientName, planType, nextBillingDate, amount, currency
     );
   }
 

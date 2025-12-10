@@ -4,7 +4,7 @@ import Stripe from 'stripe';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { randomBytes } from 'crypto';
-import { DbStatus, Status } from '@prisma/client';
+import { DbStatus, Status, StatusSubscription } from '@prisma/client';
 import { ClientService } from '../client/client.service';
 import { MailService } from 'src/mail/mail.service';
 
@@ -40,7 +40,7 @@ export class PaymentsService {
     });
   }
 
-  async create(createPaymentDto: CreatePaymentDto) {
+  async create(createPaymentDto: CreatePaymentDto, isReactivation: boolean = false) {
     try {
       const { client_id, new_client, plan_type } = createPaymentDto;
 
@@ -128,19 +128,29 @@ export class PaymentsService {
         },
       });
 
+      // ✅ CONFIGURAR URLS SEGÚN SI ES REACTIVACIÓN O PAGO INICIAL
+      const successUrl = isReactivation
+        ? `${this.configService.get('FRONTEND_URL')}/reactivate-subscription?session_id={CHECKOUT_SESSION_ID}&success=true`
+        : `${this.configService.get('FRONTEND_URL')}/payment?session_id={CHECKOUT_SESSION_ID}`;
+      
+      const cancelUrl = isReactivation
+        ? `${this.configService.get('FRONTEND_URL')}/reactivate-subscription?cancel=true`
+        : `${this.configService.get('FRONTEND_URL')}/payment?cancel`;
+
       // Crear Checkout Session
       const session = await this.stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         customer_email: clientEmail,
         mode: 'subscription',
         line_items: [{ price: price.id, quantity: 1 }],
-        success_url: `${this.configService.get('FRONTEND_URL')}/payment?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${this.configService.get('FRONTEND_URL')}/payment?cancel`,
+        success_url: successUrl,
+        cancel_url: cancelUrl,
         metadata: {
           client_id: client_id?.toString() || 'NEW',
           plan_type,
           days: daysToAdd.toString(),
           is_new_client: isNewClient.toString(),
+          is_reactivation: isReactivation.toString(), // Nuevo campo
           ...(isNewClient && new_client && {
             new_client_name: new_client.name,
             new_client_email: new_client.email,
@@ -152,7 +162,7 @@ export class PaymentsService {
         },
       });
 
-      this.logger.log(`Checkout Session creado: ${session.id} - Plan: ${plan_type}`);
+      this.logger.log(`Checkout Session creado: ${session.id} - Plan: ${plan_type} - Reactivación: ${isReactivation}`);
 
       return {
         success: true,
@@ -163,6 +173,7 @@ export class PaymentsService {
         plan_type,
         days: daysToAdd,
         is_new_client: isNewClient,
+        is_reactivation: isReactivation,
         discount: plan_type === 'yearly' ? '5%' : null,
       };
     } catch (error) {
@@ -244,9 +255,27 @@ export class PaymentsService {
           );
 
           finalClientId = (newClient as any).id;
-          this.logger.log(`Cliente creado con ID: ${finalClientId} - Plan: ${plan_type}`);
+          
+          // Actualizar con subscription_end_date y plan_type
+          await this.prisma.client.update({
+            where: { id: finalClientId },
+            data: {
+              subscription_end_date: validityDate,
+              status_subscription: StatusSubscription.PAID,
+              plan_type: plan_type, // Guardar tipo de plan
+            },
+          });
+          
+          this.logger.log(`Cliente creado con ID: ${finalClientId} - Plan: ${plan_type} - Finaliza: ${validityDate.toISOString()}`);
         } else {
           finalClientId = parseInt(client_id);
+
+          // Verificar si es una reactivación (cliente tenía status_subscription CANCELLED)
+          const previousClient = await this.prisma.client.findUnique({
+            where: { id: finalClientId },
+          });
+          
+          const isReactivation = previousClient?.status_subscription === StatusSubscription.CANCELLED;
 
           await this.prisma.client.update({
             where: { id: finalClientId },
@@ -257,12 +286,29 @@ export class PaymentsService {
               method_payment: paymentMethod,
               date_payment: currentDate,
               statusClient: Status.ACTIVE,
+              status_subscription: StatusSubscription.PAID,
+              subscription_end_date: validityDate, // Guardar fecha de finalización
+              plan_type: plan_type, // Guardar tipo de plan
               stripe_customer_id: stripeCustomerId,
               stripe_subscription_id: stripeSubscriptionId,
             },
           });
 
-          this.logger.log(`Cliente ${finalClientId} actualizado - Plan: ${plan_type}`);
+          // Enviar email de reactivación si corresponde
+          if (isReactivation && previousClient) {
+            const amount = this.PLAN_PRICES[plan_type];
+            await this.mailService.sendSubscriptionReactivatedEmail(
+              previousClient.email,
+              previousClient.name,
+              plan_type,
+              validityDate,
+              amount,
+              'usd'
+            );
+            this.logger.log(`Email de reactivación enviado para cliente ${finalClientId}`);
+          }
+
+          this.logger.log(`Cliente ${finalClientId} actualizado - Plan: ${plan_type} - Finaliza: ${validityDate.toISOString()}`);
         }
 
         return {
@@ -293,7 +339,7 @@ export class PaymentsService {
     const client = await this.prisma.client.findUnique({
       where: { id: clientId },
     });
-    
+
     if (!client) {
       throw new NotFoundException('Client not found');
     }
@@ -309,12 +355,13 @@ export class PaymentsService {
 
       if (subscription.status === 'canceled') {
         this.logger.warn(`The subcription${client.stripe_subscription_id} was already canceled previously.`);
-        
+
         await this.prisma.client.update({
           where: { id: clientId },
           data: {
             statusClient: Status.INACTIVE,
             stripe_subscription_id: null,
+            status_subscription: StatusSubscription.CANCELLED,
           },
         });
 
@@ -329,24 +376,36 @@ export class PaymentsService {
       await this.prisma.client.update({
         where: { id: clientId },
         data: {
-          statusClient: Status.INACTIVE,
-          validity_date: new Date(),
-          validity_time: new Date().toTimeString().split(' ')[0],
+          status_subscription: StatusSubscription.CANCELLED,
+          stripe_subscription_id: null, // Limpiar el subscription ID al cancelar
+          // NO cambiamos statusClient ni subscription_end_date
+          // El usuario seguirá teniendo acceso hasta que expire subscription_end_date
         },
       });
 
-      await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
-      this.logger.log(`Canceled subscription for customer${clientId}`);
+      // Enviar email de cancelación con la fecha de finalización
+      const endDate = client.subscription_end_date || client.validity_date || new Date();
+      const reactivationUrl = `${this.configService.get<string>('FRONTEND_URL')}/reactivate`;
+      
+      await this.mailService.sendSubscriptionCancelledEmail(
+        client.email,
+        client.name,
+        endDate,
+        reactivationUrl
+      );
+      
+      this.logger.log(`Canceled subscription for customer ${clientId}. Access valid until ${endDate.toISOString()}`);
 
       return {
         success: true,
         message: 'Canceled subscription. Access will remain active until the end of the billing period.',
+        access_until: endDate,
       };
 
     } catch (error) {
       if (error.code === 'resource_missing') {
         this.logger.warn(`Suscription ${client.stripe_subscription_id} not found on Stripe. Cleaning local data...`);
-        
+
         await this.prisma.client.update({
           where: { id: clientId },
           data: {
@@ -354,6 +413,7 @@ export class PaymentsService {
             stripe_subscription_id: null,
             validity_date: new Date(),
             validity_time: new Date().toTimeString().split(' ')[0],
+            status_subscription: StatusSubscription.CANCELLED,
           },
         });
 
@@ -387,7 +447,8 @@ export class PaymentsService {
       plan_type: planType,
     };
 
-    return this.create(createDto);
+    // ✅ PASAR isReactivation = true PARA USAR URLs CORRECTAS
+    return this.create(createDto, true);
   }
 
   // ...existing code... (webhook handlers permanecen igual)
@@ -465,6 +526,7 @@ export class PaymentsService {
     const subscription = await this.stripe.subscriptions.retrieve(subscriptionId);
     const interval = subscription.items.data[0]?.price?.recurring?.interval;
     const daysToAdd = interval === 'year' ? 365 : 30;
+    const planType = interval === 'year' ? 'yearly' : 'monthly';
 
     const currentDate = new Date();
     const newValidityDate = new Date(currentDate.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
@@ -475,6 +537,9 @@ export class PaymentsService {
         validity_date: newValidityDate,
         date_payment: currentDate,
         statusClient: Status.ACTIVE,
+        status_subscription: StatusSubscription.PAID,
+        subscription_end_date: newValidityDate, // Actualizar fecha de finalización en renovaciones
+        plan_type: planType, // Actualizar tipo de plan
       },
     });
 
@@ -509,6 +574,7 @@ export class PaymentsService {
       where: { id: client.id },
       data: {
         statusClient: Status.INACTIVE,
+        status_subscription: StatusSubscription.CANCELLED,
       },
     });
 
@@ -525,22 +591,23 @@ export class PaymentsService {
       return;
     }
 
-    if (client.statusClient === Status.INACTIVE && !client.stripe_subscription_id) {
-      this.logger.log(`Cliente ${client.id} ya estaba marcado como inactivo`);
+    if (client.status_subscription === StatusSubscription.CANCELLED && !client.stripe_subscription_id) {
+      this.logger.log(`Cliente ${client.id} ya estaba marcado como cancelado`);
       return;
     }
 
     await this.prisma.client.update({
       where: { id: client.id },
       data: {
-        statusClient: Status.INACTIVE,
-        db_status: DbStatus.SUSPENDED,
         stripe_subscription_id: null,
+        status_subscription: StatusSubscription.CANCELLED,
+        // Mantenemos subscription_end_date para permitir acceso hasta esa fecha
+        // NO cambiamos statusClient ni db_status hasta que expire
       },
     });
-    
+
     await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
-    this.logger.log(`Suscripción cancelada para cliente ${client.id}. Cliente desactivado.`);
+    this.logger.log(`Suscripción cancelada para cliente ${client.id}. Acceso válido hasta ${client.subscription_end_date?.toISOString() || 'N/A'}`);
   }
 
   private async handleSubscriptionUpdated(subscription: Stripe.Subscription) {
@@ -553,7 +620,7 @@ export class PaymentsService {
       return;
     }
 
-    const needsUpdate = 
+    const needsUpdate =
       (subscription.status === 'canceled' && client.statusClient !== Status.INACTIVE) ||
       (subscription.status === 'active' && client.statusClient !== Status.ACTIVE);
 
@@ -565,16 +632,20 @@ export class PaymentsService {
     if (subscription.status === 'canceled' || subscription.status === 'paused') {
       await this.prisma.client.update({
         where: { id: client.id },
-        data: { 
+        data: {
           statusClient: Status.INACTIVE,
-          stripe_subscription_id: null 
+          stripe_subscription_id: null,
+          status_subscription: StatusSubscription.CANCELLED
         },
       });
       await this.mailService.sendLicenseExpiredEmail(client.email, client.name, client.updatedAt);
     } else if (subscription.status === 'active') {
       await this.prisma.client.update({
         where: { id: client.id },
-        data: { statusClient: Status.ACTIVE },
+        data: {
+          statusClient: Status.ACTIVE,
+          status_subscription: StatusSubscription.PAID
+        },
       });
     }
 

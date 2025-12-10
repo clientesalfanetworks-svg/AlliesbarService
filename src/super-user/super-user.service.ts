@@ -6,40 +6,48 @@ import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class SuperUserService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async create(createSuperUserDto: CreateSuperUserDto) {
-    // Verificar si el email_personal ya existe
-    const existingUser = await this.prisma.super.findUnique({
-      where: { email_personal: createSuperUserDto.email_personal },
-    });
 
-    if (existingUser) {
-      throw new ConflictException('El correo electrónico ya está registrado');
+    try {
+      // Verificar si el email_personal ya existe
+      const existingUser = await this.prisma.super.findUnique({
+        where: { email_personal: createSuperUserDto.email_personal },
+      });
+
+      if (existingUser) {
+        throw new ConflictException('El correo electrónico ya está registrado');
+      }
+
+      // Encriptar la contraseña
+      const hashedPassword = await bcrypt.hash(createSuperUserDto.password, 10);
+
+      // Crear el super usuario con la contraseña encriptada
+      const superUser = await this.prisma.super.create({
+        data: {
+          name: createSuperUserDto.name,
+          email_personal: createSuperUserDto.email_personal,
+          password: hashedPassword,
+          code_country: createSuperUserDto.code_country,
+          whatsapp_personal: createSuperUserDto.whatsapp_personal,
+          byometric_key: createSuperUserDto.byometric_key,
+          whatsapp_attention_client: createSuperUserDto.whatsapp_attention_client,
+          email_contact: createSuperUserDto.email_contact,
+          username: createSuperUserDto.username,
+          // Otros campos según tu esquema
+        },
+      });
+
+      // No devuelver la contraseña
+      const { password, ...result } = superUser;
+      return result;
+    } catch (error) {
+     if(error.code === 'P2002') {
+      throw new ConflictException(`El ${error.meta.target} ya está registrado`);
+     }
     }
 
-    // Encriptar la contraseña
-    const hashedPassword = await bcrypt.hash(createSuperUserDto.password, 10);
-
-    // Crear el super usuario con la contraseña encriptada
-    const superUser = await this.prisma.super.create({
-      data: {
-        name: createSuperUserDto.name,
-        email_personal: createSuperUserDto.email_personal,
-        password: hashedPassword,
-        code_country: createSuperUserDto.code_country,
-        whatsapp_personal: createSuperUserDto.whatsapp_personal,
-        byometric_key: createSuperUserDto.byometric_key,
-        whatsapp_attention_client: createSuperUserDto.whatsapp_attention_client,
-        email_contact: createSuperUserDto.email_contact,
-        username: createSuperUserDto.username,
-        // Otros campos según tu esquema
-      },
-    });
-
-    // No devuelver la contraseña
-    const { password, ...result } = superUser;
-    return result;
   }
 
   async findAll() {
@@ -55,9 +63,9 @@ export class SuperUserService {
     return superUsers;
   }
 
-  async findUsername(username: string){
+  async findUsername(username: string) {
     const user = await this.prisma.super.findFirst({
-      where:{username}
+      where: { username }
     })
     return user;
   }
@@ -93,11 +101,11 @@ export class SuperUserService {
 
     // Preparar datos para actualizar
     const updateData: any = {};
-    
+
     if (updateSuperUserDto.name) {
       updateData.name = updateSuperUserDto.name;
     }
-    
+
     if (updateSuperUserDto.email_personal) {
       // Verificar si el nuevo email_personal ya está en uso
       if (updateSuperUserDto.email_personal !== existingSuperUser.email_personal) {
@@ -107,20 +115,20 @@ export class SuperUserService {
             id: { not: id },
           },
         });
-        
+
         if (email_personalExists) {
           throw new ConflictException('El correo electrónico ya está registrado');
         }
       }
-      
+
       updateData.email_personal = updateSuperUserDto.email_personal;
     }
-    
+
     // Actualizar contraseña si se proporciona
     if (updateSuperUserDto.password) {
       updateData.password = await bcrypt.hash(updateSuperUserDto.password, 10);
     }
-    
+
     // Actualizar el usuario
     const updatedUser = await this.prisma.super.update({
       where: { id },
@@ -133,7 +141,7 @@ export class SuperUserService {
         updatedAt: true,
       },
     });
-    
+
     return updatedUser;
   }
 
@@ -160,7 +168,7 @@ export class SuperUserService {
 
     return { id, message: 'Super usuario eliminado correctamente' };
   }
-  
+
   // Método para validar credenciales (usado por AuthService)
   async validateSuperUser(email_personal: string, password: string) {
     const superUser = await this.prisma.super.findUnique({
@@ -171,7 +179,7 @@ export class SuperUserService {
     }
 
     const passwordValid = await bcrypt.compare(password, superUser.password);
-    
+
     if (!passwordValid) {
       return null;
     }

@@ -126,6 +126,8 @@ model Client {
   date_payment           DateTime @db.Date
   city                   String
   statusClient           Status?  @default(ACTIVE)
+  status_subscription    StatusSubscription? @default(PAID)
+  subscription_end_date  DateTime? @db.Date // Fecha en que finaliza la suscripción actual (incluso si está cancelada)
   stripe_customer_id     String?  @unique
   stripe_subscription_id String?  @unique
 
@@ -142,6 +144,11 @@ model Client {
   cretedAt  DateTime @default(now())
   updatedAt DateTime @updatedAt
   PQR       PQR[]
+}
+
+enum StatusSubscription {
+  CANCELLED
+  PAID
 }
 
 model Notification {

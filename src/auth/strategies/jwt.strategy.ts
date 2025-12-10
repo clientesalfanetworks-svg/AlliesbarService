@@ -2,7 +2,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
-import { TokenService } from '../token/token.service';
+import { SubscriptionCancelledException } from '../../common/exceptions/subscription-cancelled.exception';
+import { StatusSubscription } from '@prisma/client';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -38,10 +39,37 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           id: true,
           db_status: true,
           db_name: true,
+          status_subscription: true,
+          subscription_end_date: true,
         },
       });
 
-      if (!client || client.db_status !== 'ACTIVE') {
+      if (!client) {
+        throw new UnauthorizedException('Cliente no encontrado');
+      }
+
+      // Verificar si la suscripción está cancelada Y ya expiró
+      if (client.status_subscription === StatusSubscription.CANCELLED) {
+        const now = new Date();
+        now.setHours(0, 0, 0, 0); // Resetear horas para comparar solo fechas
+        
+        const endDate = client.subscription_end_date ? new Date(client.subscription_end_date) : null;
+        if (endDate) {
+          endDate.setHours(0, 0, 0, 0); // Resetear horas
+        }
+        
+        // Si ya pasó la fecha de finalización, bloquear acceso
+        if (!endDate || now > endDate) {
+          throw new SubscriptionCancelledException(
+            client.id,
+            'Your subscription has been cancelled. Please reactivate your plan to continue.',
+          );
+        }
+        // Si aún no expira, permitir acceso (continuar con el flujo normal)
+      }
+
+      // Verificar que el cliente está activo
+      if (client.db_status !== 'ACTIVE') {
         throw new UnauthorizedException('Cliente no disponible');
       }
 
@@ -56,6 +84,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         roles: payload.roles,
       };
     } catch (error) {
+      // Si ya es una excepción específica, la re-lanzamos
+      if (error instanceof SubscriptionCancelledException) {
+        throw error;
+      }
       console.error('ERROR AQUI+++++++++++:', error);
       throw new UnauthorizedException('Token inválido');
     }

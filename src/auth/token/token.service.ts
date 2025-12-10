@@ -3,6 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { use } from 'passport';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TenantPrismaService } from 'src/prisma/tenant-prisma.service';
+import { SubscriptionCancelledException } from '../../common/exceptions/subscription-cancelled.exception';
+import { StatusSubscription } from '@prisma/client';
 
 @Injectable()
 export class TokenService {
@@ -60,12 +62,45 @@ export class TokenService {
       // 1. Verificar que el cliente existe y está activo
       const client = await this.prisma.client.findUnique({
         where: { id: clientId },
-        select: { id: true, name: true, url_db: true, db_status: true },
+        select: { 
+          id: true, 
+          name: true, 
+          url_db: true, 
+          db_status: true,
+          status_subscription: true,
+          subscription_end_date: true
+        },
       });
 
-      if (!client || client.db_status !== 'ACTIVE') {
-        this.logger.warn(`Cliente ${clientId} no encontrado o inactivo`);
-        throw new UnauthorizedException('Cliente no encontrado o inactivo');
+      if (!client) {
+        this.logger.warn(`Cliente ${clientId} no encontrado`);
+        throw new UnauthorizedException('Cliente no encontrado');
+      }
+
+      // Verificar si la suscripción está cancelada Y ya expiró
+      if (client.status_subscription === StatusSubscription.CANCELLED) {
+        const now = new Date();
+        now.setHours(0, 0, 0, 0); // Resetear horas para comparar solo fechas
+        
+        const endDate = client.subscription_end_date ? new Date(client.subscription_end_date) : null;
+        if (endDate) {
+          endDate.setHours(0, 0, 0, 0); // Resetear horas
+        }
+        
+        // Si ya pasó la fecha de finalización, bloquear acceso
+        if (!endDate || now > endDate) {
+          throw new SubscriptionCancelledException(
+            client.id,
+            'Your subscription has been cancelled. Please reactivate your plan to continue.',
+          );
+        }
+        // Si aún no expira, permitir acceso (continuar con el flujo normal)
+      }
+
+      // Verificar que el cliente está activo
+      if (client.db_status !== 'ACTIVE') {
+        this.logger.warn(`Cliente ${clientId} inactivo`);
+        throw new UnauthorizedException('Cliente inactivo');
       }
 
       // 2. Conectar a la base de datos del cliente
@@ -124,6 +159,10 @@ export class TokenService {
         }
       };
     } catch (error) {
+      // Re-lanzar excepciones de suscripción cancelada sin capturarlas
+      if (error instanceof SubscriptionCancelledException) {
+        throw error;
+      }
       this.logger.error(`Error al validar token de cliente: ${error.message}`);
       throw new UnauthorizedException('Token de cliente inválido');
     }

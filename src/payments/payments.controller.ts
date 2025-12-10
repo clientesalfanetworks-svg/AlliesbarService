@@ -11,6 +11,7 @@ import {
   Req,
   BadRequestException,
   Delete,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
@@ -60,7 +61,11 @@ export class PaymentsController {
   }
 
   @Post('subscription/reactivate/:clientId')
-  reactivateSubscription(@Param('clientId') clientId: number) {
-    return this.paymentsService.reactivateSubscription(clientId);
+  reactivateSubscription(
+    @Param('clientId', ParseIntPipe) clientId: number,
+    @Body() body: { plan_type?: 'monthly' | 'yearly' }
+  ) {
+    const planType = body.plan_type || 'monthly';
+    return this.paymentsService.reactivateSubscription(clientId, planType);
   }
 }

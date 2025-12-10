@@ -9,6 +9,8 @@ import { randomInt } from 'crypto';
 import { MailService } from 'src/mail/mail.service';
 import { ValidOtpDto } from './dto/valid-otp.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SubscriptionCancelledException } from '../common/exceptions/subscription-cancelled.exception';
+import { StatusSubscription } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -38,11 +40,13 @@ export class AuthService {
           name: true,
           logo: true,
           url_db: true,
+          plan_type: true,
         },
       });
 
       let foundUser: any = null;
       let clientInfo: any = null;
+      let clientData: any = null; // Para guardar el status_subscription
 
       // Buscar el usuario en cada base de datos de cliente
       for (const client of allClients) {
@@ -88,24 +92,60 @@ export class AuthService {
             }
 
             // Verificar estado del cliente antes de permitir login
-            const clientData = await this.prisma.client.findUnique({
+            const clientDataTemp = await this.prisma.client.findUnique({
               where: { id: client.id },
-              select: { statusClient: true }
+              select: { 
+                statusClient: true,
+                status_subscription: true,
+                subscription_end_date: true,
+              }
             });
 
+            // Verificar si la contraseña es correcta
+            const isPasswordValid = user && 
+              'password' in user && 
+              (await bcrypt.compare(loginDto.password, user.password as string));
 
-            if (
-              user &&
-              'password' in user &&
-              (await bcrypt.compare(loginDto.password, user.password as string)) &&
-              clientData?.statusClient === 'ACTIVE' // Solo si el cliente está activo
-            ) {
+            if (!isPasswordValid) {
+              continue; // Contraseña incorrecta, continuar buscando
+            }
+
+            // Verificar si la suscripción está cancelada Y ya expiró
+            if (clientDataTemp?.status_subscription === StatusSubscription.CANCELLED) {
+              const now = new Date();
+              now.setHours(0, 0, 0, 0); // Resetear horas para comparar solo fechas
+              
+              const endDate = clientDataTemp.subscription_end_date ? new Date(clientDataTemp.subscription_end_date) : null;
+              if (endDate) {
+                endDate.setHours(0, 0, 0, 0); // Resetear horas
+              }
+              
+              // Si ya pasó la fecha de finalización, bloquear acceso
+              if (!endDate || now > endDate) {
+                throw new SubscriptionCancelledException(
+                  client.id,
+                  'Your subscription has been cancelled. Please reactivate your plan to continue.',
+                  client.plan_type || null ,
+                );
+              }
+              // Si aún no expira, permitir acceso (continuar con el flujo normal)
+              this.logger.log(`Client ${client.id} has cancelled subscription but still has access until ${endDate.toISOString().split('T')[0]}`);
+            }
+
+            // Verificar si el cliente está activo
+            if (clientDataTemp?.statusClient === 'ACTIVE') {
               foundUser = user;
               clientInfo = client;
+              clientData = clientDataTemp; // Guardar para usar en el payload
               break;
             }
           }
         } catch (err) {
+          // Re-lanzar excepciones de suscripción cancelada sin capturarlas
+          if (err instanceof SubscriptionCancelledException) {
+            throw err;
+          }
+          
           this.logger.warn(
             `Error buscando usuario en cliente ${client.id}: ${err.message}`,
           );
@@ -131,6 +171,7 @@ export class AuthService {
         sub: foundUser.id,
         email: foundUser.email,
         clientLogo: clientInfo.logo,
+        statusSubscription: clientData?.status_subscription || null, // Agregar status de suscripción
         name: `${foundUser.name} ${foundUser.lastName}`,
         byometric_key: foundUser.byometric_key, // Incluimos la llave biométrica si existe
         role: foundUser.userRoles,

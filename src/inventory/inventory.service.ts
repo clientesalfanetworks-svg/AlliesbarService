@@ -505,6 +505,97 @@ export class InventoryService {
   }
 
   /**
+   * Process abandoned bottle
+   */
+  async processAbandonedBottle(
+    id: number,
+    clientId: number,
+    userId: number,
+  ): Promise<any> {
+    try {
+      const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+      const inventoryExists = await tenantDb.inventory.findUnique({
+        where: { id },
+        include: { bottle: true },
+      });
+
+      if (!inventoryExists) {
+        throw new NotFoundException(`Inventory with ID ${id} does not exist`);
+      }
+
+      if (inventoryExists.status !== ActionType.CHECK_OUT) {
+        throw new UnprocessableEntityException(
+          `Inventory with ID ${id} is not eligible for abandoned status. Only checked out bottles can be marked as abandoned`,
+        );
+      }
+
+      // Update the inventory as abandoned
+      const updatedInventory = await tenantDb.inventory.update({
+        where: { id },
+        data: {
+          status: ActionType.ABANDONED,
+          reading_type: 'MANUAL',
+          id_user: userId,
+          remainingML: 0, // abandoned bottles have no remaining ML
+          lastUseML: inventoryExists.remainingML, // keep the last used ML for record
+        },
+      });
+
+      // Emit the event, without waiting for the response
+      const actionData: CreateInventoryActionDto = {
+        id_inventory: updatedInventory.id,
+        id_user: userId,
+        id_client: clientId,
+        action_type: ActionType.ABANDONED,
+        id_station: updatedInventory.id_station,
+        reading_type: 'MANUAL',
+        new_ml: 0, // abandoned bottles have no remaining ML
+        previous_ml: inventoryExists.remainingML,
+      };
+
+      this.inventoryActionService.createInventoryAction(actionData);
+
+      // create a low event if the bottle is abandoned
+      const lowData: CreateLowDto = {
+        id_inventory: updatedInventory.id,
+        id_user: userId,
+        id_client: clientId,
+      };
+
+      this.lowService.createLow(lowData);
+
+      const counterData: UpdateCounterDto = {
+        id_bottle: inventoryExists.id_bottle,
+        id_client: clientId,
+        quantity_bottles: 1, // decrement by 1
+        operation: CounterOperation.DECREMENT,
+      };
+
+      // Emit the event to update the counter, without waiting for the response
+      this.counterService.updateCounter(counterData);
+
+      await this.checkoutBottleService.checkAndNotifyLowStock(
+        inventoryExists.id_bottle,
+        inventoryExists.id_station,
+        clientId,
+        ActionType.ABANDONED,
+      );
+
+      return {
+        inventory: updatedInventory,
+      };
+    } catch (error) {
+      // Handle unique constraint violations and other errors
+      return this.exceptionService.handleException(
+        error,
+        'processAbandonedBottle',
+        'inventory',
+      );
+    }
+  }
+
+  /**
    * Restore bottle to inventory
    */
   async restoreBottle(

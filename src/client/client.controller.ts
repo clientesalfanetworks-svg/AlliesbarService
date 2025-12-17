@@ -34,6 +34,7 @@ import { FinderClientSuperService } from './service/finder-client-super.service'
 import { DateValidationPipe } from 'src/common/pipe/date-validation/date-validation.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
+import { JwtAuthGuard } from 'src/auth/guard/wt-auth.guard';
 
 const RESOURCE_KEY = 'client';
 enum ACTIONS {
@@ -215,6 +216,51 @@ export class ClientController {
       }
     }
     return response;
+  }
+
+  @Patch(':id/logo')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @RequirePermissions({
+    resource: RESOURCE_KEY,
+    action: ACTIONS.UPDATE,
+    isSuper: true,
+  })
+  @ApiOperation({ summary: 'Update client logo image' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Client logo updated successfully',
+  })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Client not found' })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Invalid file or bad request' })
+  @UseInterceptors(FileInterceptor('logo'))
+  async updateLogo(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() logoFile: Express.Multer.File,
+  ) {
+    if (!logoFile) {
+      throw new BadRequestException('Logo file is required');
+    }
+
+    const response = await this.clientService.updateClientLogo(id, logoFile);
+
+    if (response && 'status' in response) {
+      if (response.status === 404) {
+        throw new NotFoundException(response.message);
+      } else {
+        return {
+          statusCode: response.status || HttpStatus.BAD_REQUEST,
+          message: response.message || 'Error desconocido',
+          data: null,
+        };
+      }
+    }
+
+    return {
+      statusCode: HttpStatus.OK,
+      message: 'Logo actualizado exitosamente',
+      data: response,
+    };
   }
 
 }

@@ -108,7 +108,6 @@ export class ClientService {
             fieldName = parts[1]; // Tomar la parte después del primer underscore
           }
         } else if (Array.isArray(error.meta?.target)) {
-          // Si es un array
           fieldName = error.meta.target[0] || 'campo';
         }
 
@@ -194,6 +193,58 @@ export class ClientService {
       throw new Error(`No se pudo actualizar el cliente con ID ${id}`);
     }
   }
+
+  /**
+   * Actualiza el logo del cliente (endpoint separado para que los clientes actualicen su imagen)
+   */
+  async updateClientLogo(id: number, logoFile: Express.Multer.File) {
+    try {
+      // Buscar el cliente actual
+      const clienteActual = await this.prisma.client.findUnique({ where: { id } });
+
+      if (!clienteActual) {
+        return { message: `Cliente con ID ${id} no encontrado`, status: 404 };
+      }
+
+      // Si existe un logo anterior, eliminarlo
+      if (clienteActual.logo && clienteActual.logo !== 'default-logo.png') {
+        // Extraer solo el nombre del archivo del campo logo (ej: /images/clients/43.png)
+        const nombreArchivo = clienteActual.logo.split('/').pop();
+        if (nombreArchivo) {
+          try {
+            await this.imagesService.deleteImage(nombreArchivo, 'clients');
+          } catch (error) {
+            this.logger.warn(`No se pudo eliminar la imagen anterior: ${error.message}`);
+            // Continuar aunque falle la eliminación
+          }
+        }
+      }
+
+      // Subir y guardar la nueva imagen
+      const imageUploadResult = await this.imagesService.handleUpload(logoFile, id, "clients");
+
+      // Actualizar solo el campo logo
+      const response = await this.prisma.client.update({
+        where: { id },
+        data: { logo: imageUploadResult.url },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          logo: true,
+        },
+      });
+
+      return response;
+    } catch (error) {
+      this.logger.error(`Error al actualizar logo del cliente: ${error.message}`);
+      if (error instanceof PrismaClientKnownRequestError && error.code === 'P2025') {
+        return { message: `Cliente con ID ${id} no encontrado`, status: 404 };
+      }
+      throw new Error(`No se pudo actualizar el logo del cliente con ID ${id}`);
+    }
+  }
+
   /**
    * Genera una licencia única para el cliente
    */

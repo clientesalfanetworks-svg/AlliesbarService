@@ -29,6 +29,7 @@ export class PaginationInventoryService {
     goodLevel?: boolean;
     lowLevel?: boolean;
     criticalLevel?: boolean;
+    abandoned?: boolean;
   }): Promise<PaginatedResponse<T>> {
     try {
       const {
@@ -41,6 +42,7 @@ export class PaginationInventoryService {
         goodLevel = false,
         lowLevel = false,
         criticalLevel = false,
+        abandoned = false,
       } = options;
 
       // Extraer activatePaginated del filtro si está definido
@@ -97,8 +99,10 @@ export class PaginationInventoryService {
           },
         },
         getAdditionalStats: async () => {
-          // estados que interesan: NEW, CHECK_IN, COURTESY, BROKEN
-          const totalBottles = await prisma.inventory.count();
+          // EXCLUIR ABANDONED de todas las estadísticas excepto su contador específico
+          const totalBottles = await prisma.inventory.count({
+            where: { status: { not: 'ABANDONED' } },
+          });
           const available = await prisma.inventory.count({
             where: { status: { in: ['NEW', 'CHECK_IN'] } },
           });
@@ -108,10 +112,15 @@ export class PaginationInventoryService {
           const others = await prisma.inventory.count({
             where: { status: { in: ['COURTESY', 'BROKEN'] } },
           });
+          // Contador específico para ABANDONED
+          const abandoned = await prisma.inventory.count({
+            where: { status: 'ABANDONED' },
+          });
           let totalValue = 0;
           let currentCost = 0;
           try {
             const agg: any = await prisma.inventory.aggregate({
+              where: { status: { not: 'ABANDONED' } },
               _sum: {
                 // nombres de columna esperados; si no existen devolverán null
                 total_value: true,
@@ -127,11 +136,16 @@ export class PaginationInventoryService {
             // usando los campos que existan. Evitamos seleccionar campos desconocidos para Prisma.
             let items: any[] = [];
             try {
-              // intentamos incluir la relación bottle si existe
-              items = await prisma.inventory.findMany({ include: { bottle: true } });
+              // intentamos incluir la relación bottle si existe - EXCLUIR ABANDONED
+              items = await prisma.inventory.findMany({ 
+                where: { status: { not: 'ABANDONED' } },
+                include: { bottle: true } 
+              });
             } catch (e2) {
-              // si include falla (por diferencias en schema), traemos sin include
-              items = await prisma.inventory.findMany();
+              // si include falla (por diferencias en schema), traemos sin include - EXCLUIR ABANDONED
+              items = await prisma.inventory.findMany({
+                where: { status: { not: 'ABANDONED' } }
+              });
             }
 
             for (const it of items) {
@@ -180,6 +194,7 @@ export class PaginationInventoryService {
             available,
             checkout,
             others,
+            abandoned,
             totalValue,
             currentCost,
           };
@@ -188,7 +203,7 @@ export class PaginationInventoryService {
           updatedAt: 'desc',
         },
         activatePaginated: finalActivatePaginated,
-        buildWhereClause: (filters) => this.buildInventoryWhereClause(filters),
+        buildWhereClause: (filters) => this.buildInventoryWhereClause(filters, abandoned),
       });
 
       // APLICAMOS EL FILTRO POR NIVEL DIRECTAMENTE
@@ -224,10 +239,19 @@ export class PaginationInventoryService {
   /**
    * Construye la cláusula where para el inventario compatible con MySQL
    */
-  private buildInventoryWhereClause(filters?: FilterInventoryDto): any {
+  private buildInventoryWhereClause(filters?: FilterInventoryDto, abandoned: boolean = false): any {
     const whereClause: any = {};
 
-    if (!filters) return whereClause;
+    if (!filters) {
+      // LÓGICA ABANDONED: Si abandoned = true, traer SOLO ABANDONED
+      // Si abandoned = false (default), EXCLUIR ABANDONED
+      if (abandoned) {
+        whereClause.status = 'ABANDONED';
+      } else {
+        whereClause.status = { not: 'ABANDONED' };
+      }
+      return whereClause;
+    }
 
     // Filtros básicos - gestionar id_bottle que puede ser número o objeto con 'in'
     if (filters.id_bottle) {
@@ -324,6 +348,20 @@ export class PaginationInventoryService {
         { QRCode: { contains: searchTerm } }
 
       ];
+    }
+
+    // LÓGICA ABANDONED: Aplicar filtro después de procesar todos los demás filtros
+    // Si abandoned = true: traer SOLO inventarios ABANDONED
+    // Si abandoned = false (default): EXCLUIR completamente ABANDONED
+    if (abandoned) {
+      // Forzar status a ABANDONED (sobrescribe cualquier filtro de status previo)
+      whereClause.status = 'ABANDONED';
+    } else {
+      // Si NO hay filtro de status, excluir ABANDONED por defecto
+      if (!whereClause.status) {
+        whereClause.status = { not: 'ABANDONED' };
+      }
+      // Si ya hay un filtro de status específico, respetarlo (no agregar exclusión)
     }
 
     return whereClause;

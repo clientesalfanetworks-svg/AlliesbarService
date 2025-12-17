@@ -536,6 +536,7 @@ enum StatusInventory {
   BROKEN
   COURTESY
   FINISHED
+  ABANDONED
 }
 
 enum Status {

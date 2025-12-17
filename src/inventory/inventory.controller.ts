@@ -118,6 +118,13 @@ export class InventoryController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
+    @ApiQuery({
+    name: 'abandoned',
+    required: false,
+    type: Boolean,
+    description:
+      'Filtra botellas abandonadas. Por defecto: false',
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
     @Req() req: any,
@@ -133,6 +140,8 @@ export class InventoryController {
     lowLevel: boolean,
     @Query('criticalLevel', new BooleanTransformPipe(false))
     criticalLevel: boolean,
+      @Query('abandoned', new BooleanTransformPipe(false))
+    abandoned: boolean,
   ) {
     try {
       const clientId = req.user.clientId;
@@ -168,7 +177,8 @@ export class InventoryController {
         lowStock,
         godlevel,
         lowLevel,
-        criticalLevel
+        criticalLevel,
+        abandoned
       );
     } catch (error) {
       console.error('Error in paginated inventory request:', error);
@@ -224,6 +234,10 @@ export class InventoryController {
 
   @Patch('courtesy/:id')
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.COURTESY })
+  @ApiOperation({ summary: 'Mark bottle as courtesy from inventory' })
+  @ApiResponse({ status: 200, description: 'Bottle marked as courtesy successfully' })
+  @ApiResponse({ status: 404, description: 'Inventory not found' })
+  @ApiResponse({ status: 422, description: 'Bottle is not eligible for courtesy status' })
   async courtesyInventory(
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
@@ -231,6 +245,22 @@ export class InventoryController {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
     return this.inventoryService.processCourtesyBottle(id, clientId, userId);
+  }
+
+  @Patch('abandoned/:id')
+  @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.CHECKOUT })
+  @ApiOperation({ summary: 'Mark bottle as abandoned from inventory' })
+  @ApiResponse({ status: 200, description: 'Bottle marked as abandoned successfully' })
+  @ApiResponse({ status: 404, description: 'Inventory not found' })
+  @ApiResponse({ status: 422, description: 'Bottle is not eligible for abandoned status. Only checked out bottles can be marked as abandoned' })
+  @ApiBearerAuth()
+  async abandonedInventory(
+    @Req() req,
+    @Param('id', new ParseIntPipe()) id: number,
+  ) {
+    const clientId = req.user.clientId;
+    const userId = req.user.userId;
+    return this.inventoryService.processAbandonedBottle(id, clientId, userId);
   }
 
   @Patch('checkout/:id')

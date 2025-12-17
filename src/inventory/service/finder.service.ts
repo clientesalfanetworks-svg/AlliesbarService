@@ -26,7 +26,8 @@ export class FinderInventoryService {
         lowStock: boolean = false,
         goodLevel: boolean = false,
         lowLevel: boolean = false,
-        criticalLevel: boolean = false
+        criticalLevel: boolean = false,
+        abandoned: boolean = false
     ): Promise<PaginatedResponse<any>> {
         try {
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -41,7 +42,9 @@ export class FinderInventoryService {
                 lowStock,
                 goodLevel,
                 lowLevel,
-                criticalLevel
+                criticalLevel,
+                abandoned
+
             });
 
             // Transformar los QR codes a base64 para todos los items

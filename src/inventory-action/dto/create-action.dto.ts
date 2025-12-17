@@ -18,4 +18,5 @@ export enum ActionType {
     BROKEN = 'BROKEN',
     COURTESY = 'COURTESY',
     FINISHED = 'FINISHED',
+    ABANDONED = 'ABANDONED',
 }    

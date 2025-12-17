@@ -88,6 +88,11 @@ export class FilterInventoryDto {
     @Transform(({ value }) => value === 'true' || value === true)
     @IsBoolean()
     criticalLevel?: boolean;
+
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    abandoned?: boolean;
 }
 
 export class PaginatedInventoryQueryDto extends FilterInventoryDto {

@@ -109,7 +109,7 @@ export class InventoryLabelService {
       }
 
       const qrCodeUrl = await this.qrcodeService.generateQRAsDataURL(
-        `allies-bar://bottles/${response.QR}`,
+        `allies-bar://inventory/${response.QR}`,
       );
       return {
         id: response.id,

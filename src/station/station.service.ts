@@ -186,8 +186,6 @@ export class StationService {
       const newStation = await tenantDb.typeStation.create({
         data: {
           type: createStationDto.type,
-          days_attention: createStationDto.days_attention,
-          shedule: createStationDto.shedule,
           id_user: userId,
           is_active: createStationDto.is_active ?? true,
         },
@@ -238,14 +236,6 @@ export class StationService {
 
       if (updateStationDto.type !== undefined) {
         dataToUpdate.type = updateStationDto.type;
-      }
-
-      if (updateStationDto.days_attention !== undefined) {
-        dataToUpdate.days_attention = updateStationDto.days_attention;
-      }
-
-      if (updateStationDto.shedule !== undefined) {
-        dataToUpdate.shedule = updateStationDto.shedule;
       }
 
       if (updateStationDto.is_active !== undefined) {

@@ -223,8 +223,6 @@ model TypeStation {
   id_user         Int
   user            User                  @relation(fields: [id_user], references: [id])
   is_active       Boolean               @default(true)
-  shedule         String
-  days_attention  String
   inventories     Inventory[]
   BottlesStations BottlesStations[]
   Sale            Sale[]
@@ -275,7 +273,7 @@ model BottlesStations {
 
 model Low {
   id           Int       @id @default(autoincrement())
-  date         DateTime  @default(now()) @db.Date
+  date         DateTime  @default(now())
   time         String
   id_inventory Int
   inventory    Inventory @relation(fields: [id_inventory], references: [id])

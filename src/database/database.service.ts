@@ -164,6 +164,9 @@ FLUSH PRIVILEGES;
           },
         });
 
+        // Crear roles adicionales del sistema
+        await this.createSystemRoles(tenantDb);
+
         await this.mailService.sendWelcomeEmail(client.email, client.name, password);
         return connectionUrl;
       } finally {
@@ -221,5 +224,149 @@ FLUSH PRIVILEGES;
       pwd += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     return pwd;
+  }
+
+  private async createSystemRoles(tenantDb: any): Promise<void> {
+    this.logger.log('Creando roles del sistema...');
+
+    const rolesToCreate = [
+      {
+        name: 'point_sale',
+        description: 'Role for point of sale users',
+        scope: 'STATION',
+        resource: 'point-sale',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'inventory_manager',
+        description: 'Inventory management role',
+        scope: 'STATION',
+        resource: 'inventory',
+        actions: ['create', 'read', 'delete', 'courtesy', 'broken', 'checkout'],
+      },
+      {
+        name: 'bottle_manager',
+        description: 'Role for bottle management',
+        scope: 'GLOBAL',
+        resource: 'bottle',
+        actions: ['create', 'read', 'update', 'delete', 'synchronize'],
+      },
+      {
+        name: 'user_manager',
+        description: 'User management role',
+        scope: 'GLOBAL',
+        resource: 'user',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'outlets_manager',
+        description: 'Outlets management role',
+        scope: 'REGIONAL',
+        resource: 'station',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'event_manager',
+        description: 'Event management role',
+        scope: 'REGIONAL',
+        resource: 'event',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'customer_manager',
+        description: 'Customer management role',
+        scope: 'GLOBAL',
+        resource: 'customer',
+        actions: ['create'],
+      },
+      {
+        name: 'drink_manager',
+        description: 'drinks management role',
+        scope: 'GLOBAL',
+        resource: 'drink',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'config_manager',
+        description: 'Configuration management role',
+        scope: 'GLOBAL',
+        resource: 'configuration',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'supplier_manager',
+        description: 'Supplier management role',
+        scope: 'GLOBAL',
+        resource: 'supplier',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+      {
+        name: 'cocktail_manager',
+        description: 'Cocktail management role',
+        scope: 'GLOBAL',
+        resource: 'cocktail-menu',
+        actions: ['create', 'read', 'update'],
+      },
+      {
+        name: 'supplies_manager',
+        description: 'Supplies management role',
+        scope: 'STATION',
+        resource: 'supplies',
+        actions: ['create', 'read', 'update', 'delete'],
+      },
+    ];
+
+    for (const roleData of rolesToCreate) {
+      try {
+        // Verificar si el rol ya existe
+        const existingRole = await tenantDb.role.findFirst({
+          where: { name: roleData.name },
+        });
+
+        if (existingRole) {
+          this.logger.log(`Rol ${roleData.name} ya existe, omitiendo...`);
+          continue;
+        }
+
+        // Buscar permisos según el recurso y acciones
+        const permissions = await tenantDb.permission.findMany({
+          where: {
+            resource: roleData.resource,
+            action: { in: roleData.actions },
+            isActive: true,
+          },
+        });
+
+        if (permissions.length === 0) {
+          this.logger.warn(
+            `No se encontraron permisos para ${roleData.resource}. El rol ${roleData.name} se creará sin permisos.`,
+          );
+        }
+
+        // Crear el rol con sus permisos
+        await tenantDb.role.create({
+          data: {
+            name: roleData.name,
+            description: roleData.description,
+            scope: roleData.scope,
+            permissions: {
+              create: permissions.map((p) => ({
+                permissionId: p.id,
+                grantedAt: new Date(),
+                grantedBy: 1,
+              })),
+            },
+          },
+        });
+
+        this.logger.log(
+          `✅ Rol ${roleData.name} creado exitosamente con ${permissions.length} permisos`,
+        );
+      } catch (error) {
+        this.logger.error(`Error al crear rol ${roleData.name}: ${error.message}`);
+      }
+    }
+
+    this.logger.log('Roles del sistema creados exitosamente');
   }
 }

@@ -524,7 +524,7 @@ export class InventoryService {
         throw new NotFoundException(`Inventory with ID ${id} does not exist`);
       }
 
-      if (inventoryExists.status !== ActionType.CHECK_OUT) {
+      if (inventoryExists.status !== ActionType.NEW) {
         throw new UnprocessableEntityException(
           `Inventory with ID ${id} is not eligible for abandoned status. Only checked out bottles can be marked as abandoned`,
         );

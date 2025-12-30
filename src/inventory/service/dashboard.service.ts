@@ -17,13 +17,24 @@ export class DashboardService {
             // Obtener conexión a la base de datos del cliente
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
 
-            // 1. Primero obtenemos el conteo exacto usando COUNT directamente de la base de datos
-            const totalItems = await tenantDb.inventory.count();
+            // 1. Primero obtenemos el conteo exacto usando COUNT directamente de la base de datos (excluyendo abandonadas)
+            const totalItems = await tenantDb.inventory.count({
+                where: {
+                    status: {
+                        not: 'ABANDONED'
+                    }
+                }
+            });
 
             this.logger.log(`Total items del inventario: ${totalItems}`);
 
-            // 2. Luego obtenemos los datos completos para calcular valores
+            // 2. Luego obtenemos los datos completos para calcular valores (excluyendo botellas abandonadas)
             const allInventory = await tenantDb.inventory.findMany({
+                where: {
+                    status: {
+                        not: 'ABANDONED'
+                    }
+                },
                 select: {
                     id: true,
                     sale_price: true,

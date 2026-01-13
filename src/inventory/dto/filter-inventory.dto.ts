@@ -102,6 +102,15 @@ export class FilterInventoryDto {
     @Transform(({ value }) => value === 'true' || value === true)
     @IsBoolean()
     sortDescending?: boolean;
+
+    @ApiPropertyOptional({ 
+        description: 'Reporte de uso: obtener las 10 botellas más consumidas ordenadas de mayor a menor consumo. Contempla filtros de fechas, categoría y estación.', 
+        default: false 
+    })
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    usage?: boolean;
 }
 
 export class PaginatedInventoryQueryDto extends FilterInventoryDto {

@@ -132,6 +132,13 @@ export class InventoryController {
     description:
       'Ordenar alfabéticamente por nombre de botella. true = descendente (Z-A), false = ascendente (A-Z). Por defecto: false',
   })
+  @ApiQuery({
+    name: 'usage',
+    required: false,
+    type: Boolean,
+    description:
+      'Reporte de uso: obtener las 10 botellas más consumidas ordenadas de mayor a menor consumo. Contempla filtros de fechas, categoría y estación. Por defecto: false',
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
     @Req() req: any,
@@ -151,6 +158,8 @@ export class InventoryController {
     abandoned: boolean,
     @Query('sortDescending', new BooleanTransformPipe(false))
     sortDescending: boolean,
+    @Query('usage', new BooleanTransformPipe(false))
+    usage: boolean,
   ) {
     try {
       const clientId = req.user.clientId;
@@ -188,7 +197,8 @@ export class InventoryController {
         lowLevel,
         criticalLevel,
         abandoned,
-        sortDescending
+        sortDescending,
+        usage
       );
     } catch (error) {
       console.error('Error in paginated inventory request:', error);

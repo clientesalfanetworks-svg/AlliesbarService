@@ -28,7 +28,8 @@ export class FinderInventoryService {
         lowLevel: boolean = false,
         criticalLevel: boolean = false,
         abandoned: boolean = false,
-        sortDescending: boolean = false
+        sortDescending: boolean = false,
+        usage: boolean = false
     ): Promise<PaginatedResponse<any>> {
         try {
             const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -45,7 +46,8 @@ export class FinderInventoryService {
                 lowLevel,
                 criticalLevel,
                 abandoned,
-                sortDescending
+                sortDescending,
+                usage
 
             });
 

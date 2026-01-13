@@ -30,6 +30,7 @@ export class PaginationInventoryService {
     lowLevel?: boolean;
     criticalLevel?: boolean;
     abandoned?: boolean;
+    sortDescending?: boolean;
   }): Promise<PaginatedResponse<T>> {
     try {
       const {
@@ -43,6 +44,7 @@ export class PaginationInventoryService {
         lowLevel = false,
         criticalLevel = false,
         abandoned = false,
+        sortDescending = false,
       } = options;
 
       // Extraer activatePaginated del filtro si está definido
@@ -199,9 +201,9 @@ export class PaginationInventoryService {
             currentCost,
           };
         },
-        orderBy: {
-          updatedAt: 'desc',
-        },
+        orderBy: sortDescending 
+          ? { bottle: { name: 'desc' } }  // Z-A (descendente)
+          : { bottle: { name: 'asc' } },   // A-Z (ascendente)
         activatePaginated: finalActivatePaginated,
         buildWhereClause: (filters) => this.buildInventoryWhereClause(filters, abandoned),
       });

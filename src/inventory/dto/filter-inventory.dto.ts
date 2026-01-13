@@ -93,6 +93,15 @@ export class FilterInventoryDto {
     @Transform(({ value }) => value === 'true' || value === true)
     @IsBoolean()
     abandoned?: boolean;
+
+    @ApiPropertyOptional({ 
+        description: 'Ordenar alfabéticamente por nombre de botella. true = descendente (Z-A), false = ascendente (A-Z)', 
+        default: false 
+    })
+    @IsOptional()
+    @Transform(({ value }) => value === 'true' || value === true)
+    @IsBoolean()
+    sortDescending?: boolean;
 }
 
 export class PaginatedInventoryQueryDto extends FilterInventoryDto {

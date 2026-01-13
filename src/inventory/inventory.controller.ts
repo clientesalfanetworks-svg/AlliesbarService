@@ -118,12 +118,19 @@ export class InventoryController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
-    @ApiQuery({
+  @ApiQuery({
     name: 'abandoned',
     required: false,
     type: Boolean,
     description:
       'Filtra botellas abandonadas. Por defecto: false',
+  })
+  @ApiQuery({
+    name: 'sortDescending',
+    required: false,
+    type: Boolean,
+    description:
+      'Ordenar alfabéticamente por nombre de botella. true = descendente (Z-A), false = ascendente (A-Z). Por defecto: false',
   })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
@@ -140,8 +147,10 @@ export class InventoryController {
     lowLevel: boolean,
     @Query('criticalLevel', new BooleanTransformPipe(false))
     criticalLevel: boolean,
-      @Query('abandoned', new BooleanTransformPipe(false))
+    @Query('abandoned', new BooleanTransformPipe(false))
     abandoned: boolean,
+    @Query('sortDescending', new BooleanTransformPipe(false))
+    sortDescending: boolean,
   ) {
     try {
       const clientId = req.user.clientId;
@@ -178,7 +187,8 @@ export class InventoryController {
         godlevel,
         lowLevel,
         criticalLevel,
-        abandoned
+        abandoned,
+        sortDescending
       );
     } catch (error) {
       console.error('Error in paginated inventory request:', error);

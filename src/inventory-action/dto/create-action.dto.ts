@@ -7,6 +7,7 @@ export class CreateInventoryActionDto{
     reading_type: string;
     new_ml: number;
     previous_ml: number;
+    actionDateTime?: string; // Fecha y hora de la acción del cliente
 }
 
 

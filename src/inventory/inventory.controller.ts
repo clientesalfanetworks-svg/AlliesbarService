@@ -139,6 +139,13 @@ export class InventoryController {
     description:
       'Reporte de uso: obtener las 10 botellas más consumidas ordenadas de mayor a menor consumo. Contempla filtros de fechas, categoría y estación. Por defecto: false',
   })
+  @ApiQuery({
+    name: 'barcode',
+    required: false,
+    type: String,
+    description:
+      'Buscar inventarios por código de barras de la botella (ej: 7501055362820)',
+  })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
     @Req() req: any,
@@ -174,14 +181,13 @@ export class InventoryController {
         discharge_date_end: queryParams.discharge_date_end,
         search: queryParams.search?.trim(),
         invoice_number: queryParams.invoice_number?.trim(),
+        barcode: queryParams.barcode?.trim(),
       };
 
       // Filtrar propiedades undefined
       Object.keys(filters).forEach(
         (key) => filters[key] === undefined && delete filters[key],
       );
-
-
 
       // // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
       // const activatePaginated = queryParams.activatePaginated ?? true;

@@ -310,6 +310,19 @@ export class PaginationInventoryService {
       whereClause.invoice_number = { contains: filters.invoice_number };
     }
 
+    // Filtro por barcode de botella
+    if (filters.barcode) {
+      whereClause.bottle = {
+        ...whereClause.bottle,
+        barcode: filters.barcode
+      };
+      
+      // Cuando se filtra por barcode, solo traer estados: NEW, CHECK_OUT, CHECK_IN
+      if (!whereClause.status || typeof whereClause.status === 'object') {
+        whereClause.status = { in: ['NEW', 'CHECK_OUT', 'CHECK_IN'] };
+      }
+    }
+
     // discharge_date: if discharge_date_end is provided use a range,
     // otherwise keep existing single-date behavior.
     if (filters.discharge_date) {

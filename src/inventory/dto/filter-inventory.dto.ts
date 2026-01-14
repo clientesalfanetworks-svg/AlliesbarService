@@ -49,6 +49,11 @@ export class FilterInventoryDto {
     @IsString()
     invoice_number?: string;
 
+    @ApiPropertyOptional({ description: 'Buscar por código de barras de la botella', example: '7501055362820' })
+    @IsOptional()
+    @IsString()
+    barcode?: string;
+
     @ApiPropertyOptional({ description: ' estado del contador', enum: StatusCount })
     @IsOptional()
     @IsEnum(StatusCount)

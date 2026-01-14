@@ -1,7 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
-import {  IsNumber, IsPositive, Min } from "class-validator";
+import { IsNumber, IsPositive } from "class-validator";
+import { BaseActionInventoryDto } from "./base-action-inventory.dto";
 
-export default class CheckoutInventoryDto {
+export default class CheckoutInventoryDto extends BaseActionInventoryDto {
     @IsNumber()
     @IsPositive()
     @ApiProperty({

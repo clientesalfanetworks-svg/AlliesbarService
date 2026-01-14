@@ -35,6 +35,9 @@ import RestoreInventoryDto from './dto/restore-inventory.dto';
 import { BooleanTransformPipe } from 'src/pipe/boolean-transform/boolean-transform.pipe';
 import { CheckoutBottleService } from './service/checkout-bottle.service';
 import { DashboardService } from './service/dashboard.service';
+import BrokenInventoryDto from './dto/broken-inventory.dto';
+import CourtesyInventoryDto from './dto/courtesy-inventory.dto';
+import AbandonedInventoryDto from './dto/abandoned-inventory.dto';
 
 const RESOURCE_KEY: string = 'inventory';
 enum ACTIONS {
@@ -231,6 +234,10 @@ export class InventoryController {
   @Patch('broken/:id')
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.BROKEN })
   @UseInterceptors(FileInterceptor('photo'))
+  @ApiOperation({ summary: 'Mark bottle as broken from inventory' })
+  @ApiResponse({ status: 200, description: 'Bottle marked as broken successfully' })
+  @ApiResponse({ status: 404, description: 'Inventory not found' })
+  @ApiResponse({ status: 422, description: 'Bottle is not eligible for broken status' })
   async brokenInventory(
     @UploadedFile(
       new ParseFilePipe({
@@ -241,6 +248,7 @@ export class InventoryController {
       }),
     )
     photo: Express.Multer.File,
+    @Body() dto: BrokenInventoryDto,
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
   ) {
@@ -248,6 +256,7 @@ export class InventoryController {
     const userId = req.user.userId;
     const data = {
       photo: photo,
+      actionDateTime: dto.actionDateTime,
     };
 
     return this.inventoryService.processBrokenBottle(
@@ -265,12 +274,13 @@ export class InventoryController {
   @ApiResponse({ status: 404, description: 'Inventory not found' })
   @ApiResponse({ status: 422, description: 'Bottle is not eligible for courtesy status' })
   async courtesyInventory(
+    @Body() dto: CourtesyInventoryDto,
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
   ) {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
-    return this.inventoryService.processCourtesyBottle(id, clientId, userId);
+    return this.inventoryService.processCourtesyBottle(id, clientId, userId, dto.actionDateTime);
   }
 
   @Patch('abandoned/:id')
@@ -281,12 +291,13 @@ export class InventoryController {
   @ApiResponse({ status: 422, description: 'Bottle is not eligible for abandoned status. Only checked out bottles can be marked as abandoned' })
   @ApiBearerAuth()
   async abandonedInventory(
+    @Body() dto: AbandonedInventoryDto,
     @Req() req,
     @Param('id', new ParseIntPipe()) id: number,
   ) {
     const clientId = req.user.clientId;
     const userId = req.user.userId;
-    return this.inventoryService.processAbandonedBottle(id, clientId, userId);
+    return this.inventoryService.processAbandonedBottle(id, clientId, userId, dto.actionDateTime);
   }
 
   @Patch('checkout/:id')

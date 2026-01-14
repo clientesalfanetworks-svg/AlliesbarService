@@ -51,7 +51,8 @@ export class CheckoutBottleService {
 
             if (
                 inventoryExists.status !== ActionType.NEW &&
-                inventoryExists.status !== ActionType.CHECK_IN
+                inventoryExists.status !== ActionType.CHECK_IN && 
+                inventoryExists.status !== ActionType.CHECK_OUT
             ) {
                 throw new UnprocessableEntityException(
                     `Inventory with ID ${id} is already processed or not eligible for checkout`,

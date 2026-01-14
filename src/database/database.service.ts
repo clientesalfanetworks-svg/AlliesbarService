@@ -121,6 +121,7 @@ FLUSH PRIVILEGES;
           },
         });
 
+
         const user = await this.usersService.create(
           {
             name: client.name,
@@ -153,6 +154,13 @@ FLUSH PRIVILEGES;
             id_user: user.id,
           },
         });
+
+        await tenantDb.typeStation.create({
+          data: {
+            type: 'Main Storage',
+            id_user: user.id,
+          }
+        })
 
         await tenantDb.configuration.create({
           data: {

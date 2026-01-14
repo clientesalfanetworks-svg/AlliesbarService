@@ -59,15 +59,27 @@ export class CheckoutBottleService {
                 );
             }
 
+            // Preparar datos de actualización
+            const updateData: any = {
+                status: ActionType.CHECK_OUT,
+                reading_type: 'MANUAL',
+                id_user: userId,
+                id_station: dto.stationId
+            };
+
+            // Si el frontend envía la fecha y hora, usarla para updatedAt
+            // Extraer solo la fecha/hora local sin conversión a UTC
+            if (dto.actionDateTime) {
+                // Extraer la parte de fecha/hora sin el timezone (YYYY-MM-DDTHH:mm:ss)
+                const localDateTime = dto.actionDateTime.split(/[+-]\d{2}:\d{2}$/)[0]; // Remueve el timezone
+                // Convertir a Date agregando 'Z' para que lo trate como UTC literal (sin conversión)
+                updateData.updatedAt = new Date(localDateTime + 'Z');
+            }
+
             // Update the inventory as checked out
             const updatedInventory = await tenantDb.inventory.update({
                 where: { id },
-                data: {
-                    status: ActionType.CHECK_OUT,
-                    reading_type: 'MANUAL',
-                    id_user: userId,
-                    id_station: dto.stationId
-                },
+                data: updateData,
             });
 
             // Emit the event, without waiting for the response
@@ -80,6 +92,7 @@ export class CheckoutBottleService {
                 reading_type: 'MANUAL',
                 new_ml: inventoryExists.remainingML,
                 previous_ml: inventoryExists.remainingML,
+                actionDateTime: dto.actionDateTime, // Pasar la fecha/hora del cliente
             };
 
             this.inventoryActionService.createInventoryAction(actionData);

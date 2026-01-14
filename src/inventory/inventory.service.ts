@@ -327,6 +327,7 @@ export class InventoryService {
     id: number,
     data: {
       photo: Express.Multer.File;
+      actionDateTime?: string;
     },
     clientId: number,
     userId: number,
@@ -356,15 +357,25 @@ export class InventoryService {
         clientId,
       );
 
+      // Preparar datos de actualización
+      const updateData: any = {
+        status: ActionType.BROKEN,
+        reading_type: 'MANUAL',
+        id_user: userId,
+        photo: imageResult.url, // save the image filename
+      };
+
+      // Si el frontend envía la fecha y hora, usarla para updatedAt
+      // Extraer solo la fecha/hora local sin conversión a UTC
+      if (data.actionDateTime) {
+        const localDateTime = data.actionDateTime.split(/[+-]\d{2}:\d{2}$/)[0];
+        updateData.updatedAt = new Date(localDateTime + 'Z');
+      }
+
       // Update the inventory as broken
       const updatedInventory = await tenantDb.inventory.update({
         where: { id },
-        data: {
-          status: ActionType.BROKEN,
-          reading_type: 'MANUAL',
-          id_user: userId,
-          photo: imageResult.url, // save the image filename
-        },
+        data: updateData,
       });
 
       // Emit the event, without waiting for the response
@@ -377,6 +388,7 @@ export class InventoryService {
         reading_type: 'MANUAL',
         new_ml: 0, // broken bottles have no remaining ML
         previous_ml: inventoryExists.remainingML,
+        actionDateTime: data.actionDateTime, // Pasar la fecha/hora del cliente
       };
 
       this.inventoryActionService.createInventoryAction(actionData);
@@ -429,6 +441,7 @@ export class InventoryService {
     id: number,
     clientId: number,
     userId: number,
+    actionDateTime?: string,
   ): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -448,16 +461,26 @@ export class InventoryService {
         );
       }
 
+      // Preparar datos de actualización
+      const updateData: any = {
+        status: ActionType.COURTESY,
+        reading_type: 'MANUAL',
+        id_user: userId,
+        remainingML: 0, // courtesy bottles have no remaining ML
+        lastUseML: inventoryExists.remainingML, // keep the last used ML for record
+      };
+
+      // Si el frontend envía la fecha y hora, usarla para updatedAt
+      // Extraer solo la fecha/hora local sin conversión a UTC
+      if (actionDateTime) {
+        const localDateTime = actionDateTime.split(/[+-]\d{2}:\d{2}$/)[0];
+        updateData.updatedAt = new Date(localDateTime + 'Z');
+      }
+
       // Update the inventory as courtesy
       const updatedInventory = await tenantDb.inventory.update({
         where: { id },
-        data: {
-          status: ActionType.COURTESY,
-          reading_type: 'MANUAL',
-          id_user: userId,
-          remainingML: 0, // courtesy bottles have no remaining ML
-          lastUseML: inventoryExists.remainingML, // keep the last used ML for record
-        },
+        data: updateData,
       });
 
       // Emit the event, without waiting for the response
@@ -470,6 +493,7 @@ export class InventoryService {
         reading_type: 'MANUAL',
         new_ml: 0, // courtesy bottles have no remaining ML
         previous_ml: inventoryExists.remainingML,
+        actionDateTime: actionDateTime, // Pasar la fecha/hora del cliente
       };
 
       this.inventoryActionService.createInventoryAction(actionData);
@@ -511,6 +535,7 @@ export class InventoryService {
     id: number,
     clientId: number,
     userId: number,
+    actionDateTime?: string,
   ): Promise<any> {
     try {
       const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
@@ -530,16 +555,26 @@ export class InventoryService {
         );
       }
 
+      // Preparar datos de actualización
+      const updateData: any = {
+        status: ActionType.ABANDONED,
+        reading_type: 'MANUAL',
+        id_user: userId,
+        remainingML: 0, // abandoned bottles have no remaining ML
+        lastUseML: inventoryExists.remainingML, // keep the last used ML for record
+      };
+
+      // Si el frontend envía la fecha y hora, usarla para updatedAt
+      // Extraer solo la fecha/hora local sin conversión a UTC
+      if (actionDateTime) {
+        const localDateTime = actionDateTime.split(/[+-]\d{2}:\d{2}$/)[0];
+        updateData.updatedAt = new Date(localDateTime + 'Z');
+      }
+
       // Update the inventory as abandoned
       const updatedInventory = await tenantDb.inventory.update({
         where: { id },
-        data: {
-          status: ActionType.ABANDONED,
-          reading_type: 'MANUAL',
-          id_user: userId,
-          remainingML: 0, // abandoned bottles have no remaining ML
-          lastUseML: inventoryExists.remainingML, // keep the last used ML for record
-        },
+        data: updateData,
       });
 
       // Emit the event, without waiting for the response
@@ -552,6 +587,7 @@ export class InventoryService {
         reading_type: 'MANUAL',
         new_ml: 0, // abandoned bottles have no remaining ML
         previous_ml: inventoryExists.remainingML,
+        actionDateTime: actionDateTime, // Pasar la fecha/hora del cliente
       };
 
       this.inventoryActionService.createInventoryAction(actionData);

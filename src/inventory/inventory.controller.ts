@@ -118,12 +118,33 @@ export class InventoryController {
     description:
       'Si es false, devuelve todos los registros sin paginación. Por defecto: true',
   })
-    @ApiQuery({
+  @ApiQuery({
     name: 'abandoned',
     required: false,
     type: Boolean,
     description:
       'Filtra botellas abandonadas. Por defecto: false',
+  })
+  @ApiQuery({
+    name: 'sortDescending',
+    required: false,
+    type: Boolean,
+    description:
+      'Ordenar alfabéticamente por nombre de botella. true = descendente (Z-A), false = ascendente (A-Z). Por defecto: false',
+  })
+  @ApiQuery({
+    name: 'usage',
+    required: false,
+    type: Boolean,
+    description:
+      'Reporte de uso: obtener las 10 botellas más consumidas ordenadas de mayor a menor consumo. Contempla filtros de fechas, categoría y estación. Por defecto: false',
+  })
+  @ApiQuery({
+    name: 'barcode',
+    required: false,
+    type: String,
+    description:
+      'Buscar inventarios por código de barras de la botella (ej: 7501055362820)',
   })
   @RequirePermissions({ resource: RESOURCE_KEY, action: ACTIONS.READ })
   async findPaginated(
@@ -140,8 +161,12 @@ export class InventoryController {
     lowLevel: boolean,
     @Query('criticalLevel', new BooleanTransformPipe(false))
     criticalLevel: boolean,
-      @Query('abandoned', new BooleanTransformPipe(false))
+    @Query('abandoned', new BooleanTransformPipe(false))
     abandoned: boolean,
+    @Query('sortDescending', new BooleanTransformPipe(false))
+    sortDescending: boolean,
+    @Query('usage', new BooleanTransformPipe(false))
+    usage: boolean,
   ) {
     try {
       const clientId = req.user.clientId;
@@ -156,14 +181,13 @@ export class InventoryController {
         discharge_date_end: queryParams.discharge_date_end,
         search: queryParams.search?.trim(),
         invoice_number: queryParams.invoice_number?.trim(),
+        barcode: queryParams.barcode?.trim(),
       };
 
       // Filtrar propiedades undefined
       Object.keys(filters).forEach(
         (key) => filters[key] === undefined && delete filters[key],
       );
-
-
 
       // // Obtener los datos paginados (usar el valor de queryParams.activatePaginated)
       // const activatePaginated = queryParams.activatePaginated ?? true;
@@ -178,7 +202,9 @@ export class InventoryController {
         godlevel,
         lowLevel,
         criticalLevel,
-        abandoned
+        abandoned,
+        sortDescending,
+        usage
       );
     } catch (error) {
       console.error('Error in paginated inventory request:', error);

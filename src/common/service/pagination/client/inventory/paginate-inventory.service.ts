@@ -30,6 +30,8 @@ export class PaginationInventoryService {
     lowLevel?: boolean;
     criticalLevel?: boolean;
     abandoned?: boolean;
+    sortDescending?: boolean;
+    usage?: boolean;
   }): Promise<PaginatedResponse<T>> {
     try {
       const {
@@ -43,6 +45,8 @@ export class PaginationInventoryService {
         lowLevel = false,
         criticalLevel = false,
         abandoned = false,
+        sortDescending = false,
+        usage = false,
       } = options;
 
       // Extraer activatePaginated del filtro si está definido
@@ -53,6 +57,11 @@ export class PaginationInventoryService {
 
       // Preparar los filtros modificados
       const modifiedFilters = { ...filters };
+
+      // REPORTE DE USO: Si usage = true, obtener las 10 botellas más consumidas
+      if (usage) {
+        return await this.getUsageReport(prisma, filters);
+      }
 
       // Identificar si hay un filtro de nivel activo
       const activeLevel = goodLevel ? 'good' : (lowLevel ? 'low' : (criticalLevel ? 'critical' : null));
@@ -199,9 +208,9 @@ export class PaginationInventoryService {
             currentCost,
           };
         },
-        orderBy: {
-          updatedAt: 'desc',
-        },
+        orderBy: sortDescending 
+          ? { bottle: { name: 'desc' } }  // Z-A (descendente)
+          : { bottle: { name: 'asc' } },   // A-Z (ascendente)
         activatePaginated: finalActivatePaginated,
         buildWhereClause: (filters) => this.buildInventoryWhereClause(filters, abandoned),
       });
@@ -301,6 +310,19 @@ export class PaginationInventoryService {
       whereClause.invoice_number = { contains: filters.invoice_number };
     }
 
+    // Filtro por barcode de botella
+    if (filters.barcode) {
+      whereClause.bottle = {
+        ...whereClause.bottle,
+        barcode: filters.barcode
+      };
+      
+      // Cuando se filtra por barcode, solo traer estados: NEW, CHECK_OUT, CHECK_IN
+      if (!whereClause.status || typeof whereClause.status === 'object') {
+        whereClause.status = { in: ['NEW', 'CHECK_OUT', 'CHECK_IN'] };
+      }
+    }
+
     // discharge_date: if discharge_date_end is provided use a range,
     // otherwise keep existing single-date behavior.
     if (filters.discharge_date) {
@@ -365,5 +387,180 @@ export class PaginationInventoryService {
     }
 
     return whereClause;
+  }
+
+  /**
+   * Obtiene un reporte de las 10 botellas más consumidas
+   * Contempla filtros de fechas, categoría y estación
+   */
+  private async getUsageReport<T>(prisma: any, filters?: FilterInventoryDto): Promise<PaginatedResponse<T>> {
+    try {
+      // Construir la cláusula where basada en los filtros
+      const whereClause: any = { status: { not: 'ABANDONED' } };
+
+      // Aplicar filtros
+      if (filters?.id_station) {
+        whereClause.id_station = filters.id_station;
+      }
+
+      if (filters?.category) {
+        whereClause.bottle = {
+          ...whereClause.bottle,
+          category: filters.category
+        };
+      }
+
+      // Filtro de rango de fechas
+      if (filters?.discharge_date) {
+        const startRaw = filters.discharge_date;
+        const endRaw = (filters as any).discharge_date_end;
+
+        const startDate = new Date(startRaw);
+        if (!isNaN(startDate.getTime())) {
+          if (endRaw) {
+            const endDate = new Date(endRaw);
+            if (!isNaN(endDate.getTime())) {
+              const start = new Date(startDate);
+              start.setHours(0, 0, 0, 0);
+              const end = new Date(endDate);
+              end.setHours(23, 59, 59, 999);
+              
+              if (end < start) {
+                const tmp = new Date(start);
+                start.setTime(end.getTime());
+                end.setTime(tmp.getTime());
+              }
+
+              whereClause.discharge_date = { gte: start, lte: end };
+            } else {
+              whereClause.discharge_date = startDate;
+            }
+          } else {
+            whereClause.discharge_date = startDate;
+          }
+        }
+      }
+
+      // Obtener todas las botellas que cumplen con los filtros
+      const inventories = await prisma.inventory.findMany({
+        where: whereClause,
+        include: {
+          bottle: true,
+          station: true,
+          supplier: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      // Agrupar por id_bottle y calcular consumo total
+      const bottleConsumption = new Map<number, {
+        bottle: any;
+        totalConsumed: number;
+        count: number;
+        totalCost: number;
+        countNew: number;
+        countTransferred: number;
+        station?: any;
+        supplier?: any;
+      }>();
+
+      for (const inv of inventories) {
+        const bottleId = inv.id_bottle;
+        const consumed = inv.lastUseML || 0;
+        const cost = inv.cost || inv.current_cost || inv.bottle?.cost || 0;
+
+        if (!bottleConsumption.has(bottleId)) {
+          bottleConsumption.set(bottleId, {
+            bottle: inv.bottle,
+            totalConsumed: 0,
+            count: 0,
+            totalCost: 0,
+            countNew: 0,
+            countTransferred: 0,
+            station: inv.station,
+            supplier: inv.supplier,
+          });
+        }
+
+        const current = bottleConsumption.get(bottleId)!;
+        current.totalConsumed += consumed;
+        current.count += 1;
+        current.totalCost += cost;
+
+        // Contar estados
+        if (inv.status === 'NEW') {
+          current.countNew += 1;
+        } else if (inv.status === 'CHECK_OUT' || inv.status === 'CHECK_IN') {
+          current.countTransferred += 1;
+        }
+      }
+
+      // Convertir a array y ordenar por consumo total (mayor a menor)
+      const sortedBottles = Array.from(bottleConsumption.entries())
+        .map(([id_bottle, data]) => ({
+          id_bottle,
+          bottle: data.bottle,
+          totalConsumedML: data.totalConsumed,
+          totalBottlesUsed: data.count,
+          totalCost: data.totalCost,
+          countNew: data.countNew,
+          countTransferred: data.countTransferred,
+          station: data.station,
+          supplier: data.supplier,
+        }))
+        .sort((a, b) => b.totalConsumedML - a.totalConsumedML)
+        .slice(0, 10); // Top 10
+
+      // Calcular estadísticas adicionales del reporte completo
+      const totalBottlesInReport = sortedBottles.reduce((sum, item) => sum + item.totalBottlesUsed, 0);
+      const totalMLConsumed = sortedBottles.reduce((sum, item) => sum + item.totalConsumedML, 0);
+      const totalCostInReport = sortedBottles.reduce((sum, item) => sum + item.totalCost, 0);
+      const totalNewBottles = sortedBottles.reduce((sum, item) => sum + item.countNew, 0);
+      const totalTransferredBottles = sortedBottles.reduce((sum, item) => sum + item.countTransferred, 0);
+
+      return {
+        items: sortedBottles as any,
+        pagination: {
+          currentPage: 1,
+          totalPages: 1,
+          totalItems: sortedBottles.length,
+          itemsPerPage: 10,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+        nextPages: [],
+        additionalStats: {
+          reportType: 'USAGE',
+          topBottlesCount: sortedBottles.length,
+          totalBottlesInReport,
+          totalMLConsumed,
+          totalCostInReport,
+          totalNewBottles,
+          totalTransferredBottles,
+          filters: {
+            station: filters?.id_station,
+            category: filters?.category,
+            dateRange: filters?.discharge_date ? {
+              start: filters.discharge_date,
+              end: (filters as any).discharge_date_end
+            } : null
+          }
+        }
+      } as any;
+    } catch (error) {
+      console.error('Error generating usage report:', error);
+      throw new Error(`Error generating usage report: ${error.message}`);
+    }
   }
 }

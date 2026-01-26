@@ -301,10 +301,23 @@ export class PaginationInventoryService {
     }
 
     if (filters.category) {
-      whereClause.bottle = {
-        ...whereClause.bottle,
-        category: filters.category
-      };
+      const categoryUpper = filters.category.toUpperCase();
+      
+      // Si la categoría es LIQUOR, traer todo EXCEPTO Beer, Wine y Supplies
+      if (categoryUpper === 'LIQUOR') {
+        whereClause.bottle = {
+          ...whereClause.bottle,
+          category: {
+            notIn: ['BEER', 'WINE', 'SUPPLIES']
+          }
+        };
+      } else {
+        // Para otras categorías, filtrar normalmente
+        whereClause.bottle = {
+          ...whereClause.bottle,
+          category: filters.category
+        };
+      }
     }
     if (filters.invoice_number) {
       whereClause.invoice_number = { contains: filters.invoice_number };
@@ -404,10 +417,23 @@ export class PaginationInventoryService {
       }
 
       if (filters?.category) {
-        whereClause.bottle = {
-          ...whereClause.bottle,
-          category: filters.category
-        };
+        const categoryUpper = filters.category.toUpperCase();
+        
+        // Si la categoría es LIQUOR, traer todo EXCEPTO Beer, Wine y Supplies
+        if (categoryUpper === 'LIQUOR') {
+          whereClause.bottle = {
+            ...whereClause.bottle,
+            category: {
+              notIn: ['BEER', 'WINE', 'SUPPLIES']
+            }
+          };
+        } else {
+          // Para otras categorías, filtrar normalmente
+          whereClause.bottle = {
+            ...whereClause.bottle,
+            category: filters.category
+          };
+        }
       }
 
       // Filtro de rango de fechas

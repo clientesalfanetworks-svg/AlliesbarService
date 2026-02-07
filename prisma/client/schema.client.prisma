@@ -44,12 +44,13 @@ model User {
 
   password_reset_otp     String?
   password_reset_expires DateTime?
-  otp_request_count      Int            @default(0)
+  otp_request_count      Int                 @default(0)
   last_otp_request_at    DateTime?
   Suppliers              Suppliers[]
   CocktailMenu           CocktailMenu[]
   PointSale              PointSale[]
   Supplies               Supplies[]
+  PhysicalInventory      PhysicalInventory[]
 }
 
 model UserRole {
@@ -151,6 +152,7 @@ model BottleClient {
   Count                 Count[]
   configStation         BottleConfigStation[]
   DetailtCocktailBottle DetailtCocktailBottle[]
+  PhysicalInventory     PhysicalInventory[]
 }
 
 model BottleLabel {
@@ -374,6 +376,20 @@ model Count {
   number_bottles Int
   update_at      DateTime     @default(now())
   status         StatusCount
+}
+
+// Registro de inventario físico capturado por usuarios (conteo físico)
+model PhysicalInventory {
+  id         Int           @id @default(autoincrement())
+  date       DateTime      @db.Date
+  time       String
+  quantity   Float
+  id_bottle  Int
+  bottle     BottleClient  @relation(fields: [id_bottle], references: [id])
+  cost       Float?
+  id_user    Int
+  user       User          @relation(fields: [id_user], references: [id])
+  createdAt  DateTime      @default(now())
 }
 
 model Activity {

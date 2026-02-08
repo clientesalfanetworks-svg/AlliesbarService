@@ -386,7 +386,8 @@ model PhysicalInventory {
   quantity   Float
   id_bottle  Int
   bottle     BottleClient  @relation(fields: [id_bottle], references: [id])
-  cost       Float?
+  cost       Float?        // Costo base unitario
+  total_cost Float?        // Costo total calculado (quantity * cost)
   id_user    Int
   user       User          @relation(fields: [id_user], references: [id])
   createdAt  DateTime      @default(now())

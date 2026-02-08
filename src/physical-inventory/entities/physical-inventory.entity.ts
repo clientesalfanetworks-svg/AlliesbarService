@@ -19,6 +19,9 @@ export class PhysicalInventory {
   @ApiProperty({ required: false })
   cost?: number;
 
+  @ApiProperty({ required: false })
+  total_cost?: number;
+
   @ApiProperty()
   id_user: number;
 

@@ -38,12 +38,60 @@ export class PhysicalInventoryService {
         throw new Error('id_user is required');
       }
       
+      // Check if a record with the same id_bottle already exists
+      const existingRecord = await tenantDb.physicalInventory.findFirst({
+        where: { id_bottle: createPhysicalInventoryDto.id_bottle },
+      });
+
+      // If exists, update by adding the new quantity to existing quantity
+      if (existingRecord) {
+        const newQuantity = existingRecord.quantity + createPhysicalInventoryDto.quantity;
+        const newCost = createPhysicalInventoryDto.cost ?? existingRecord.cost;
+        const newTotalCost = newCost ? newQuantity * newCost : undefined;
+
+        // Combine date and time for update
+        const dateTime = this.combineDateAndTime(
+          createPhysicalInventoryDto.date,
+          createPhysicalInventoryDto.time,
+        );
+
+        const response = await tenantDb.physicalInventory.update({
+          where: { id: existingRecord.id },
+          data: {
+            quantity: newQuantity,
+            id_user: createPhysicalInventoryDto.id_user,
+            date: dateTime,
+            time: createPhysicalInventoryDto.time,
+            ...(createPhysicalInventoryDto.cost !== undefined && { cost: createPhysicalInventoryDto.cost }),
+            ...(newTotalCost !== undefined && { total_cost: newTotalCost }),
+          },
+          include: {
+            bottle: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+        });
+        return response;
+      }
+
+      // If doesn't exist, create new record
       // Combine date and time into a proper Date object for Prisma
       const dateTime = this.combineDateAndTime(
         createPhysicalInventoryDto.date,
         createPhysicalInventoryDto.time,
       );
       
+      // Calculate total_cost if cost is provided
+      const totalCost = createPhysicalInventoryDto.cost 
+        ? createPhysicalInventoryDto.quantity * createPhysicalInventoryDto.cost
+        : undefined;
+
       const data = {
         date: dateTime,
         time: createPhysicalInventoryDto.time,
@@ -51,6 +99,7 @@ export class PhysicalInventoryService {
         id_bottle: createPhysicalInventoryDto.id_bottle,
         id_user: createPhysicalInventoryDto.id_user,
         ...(createPhysicalInventoryDto.cost !== undefined && { cost: createPhysicalInventoryDto.cost }),
+        ...(totalCost !== undefined && { total_cost: totalCost }),
       };
       
       const response = await tenantDb.physicalInventory.create({ 
@@ -165,6 +214,13 @@ export class PhysicalInventoryService {
       if (updatePhysicalInventoryDto.id_bottle !== undefined) data.id_bottle = updatePhysicalInventoryDto.id_bottle;
       if (updatePhysicalInventoryDto.id_user !== undefined) data.id_user = updatePhysicalInventoryDto.id_user;
       if (updatePhysicalInventoryDto.cost !== undefined) data.cost = updatePhysicalInventoryDto.cost;
+
+      // Recalculate total_cost if quantity or cost changed (using explicit null/undefined checks to handle 0 values)
+      const finalQuantity = data.quantity !== undefined ? data.quantity : exists.quantity;
+      const finalCost = data.cost !== undefined ? data.cost : exists.cost;
+      if (finalQuantity != null && finalCost != null) {
+        data.total_cost = Number(finalQuantity) * Number(finalCost);
+      }
       
       const response = await tenantDb.physicalInventory.update({
         where: { id },

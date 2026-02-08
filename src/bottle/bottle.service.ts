@@ -81,8 +81,8 @@ export class BottleService {
   private async createBottleNotification(bottle: any, isUpdate = false) {
     try {
       const notificationMessage = isUpdate ?
-        `Botella actualizada en el catálogo: ${bottle.name} (${bottle.brand})` :
-        `Nueva botella añadida al catálogo: ${bottle.name} (${bottle.brand})`;
+        `Bottle updated in the catalog: ${bottle.name} (${bottle.brand})` :
+        `New bottle added to the catalog: ${bottle.name} (${bottle.brand})`;
       await this.notificationService.create({
         message: notificationMessage,
         status: StatusNotification.UNREAD,

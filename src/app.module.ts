@@ -36,6 +36,7 @@ import { CocktailMenuModule } from './cocktail-menu/cocktail-menu.module';
 import { SuppliesModule } from './supplies/supplies.module';
 import { PointSaleModule } from './point-sale/point-sale.module';
 import { PaymentsModule } from './payments/payments.module';
+import { PhysicalInventoryModule } from './physical-inventory/physical-inventory.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { PaymentsModule } from './payments/payments.module';
     SuppliesModule,
     PointSaleModule,
     PaymentsModule,
+    PhysicalInventoryModule,
   ],
   providers: [
     QrcodeService,

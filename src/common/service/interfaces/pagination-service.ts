@@ -9,6 +9,9 @@ export interface PaginationInfo {
   totalPending?: number;
   totalCompleted?: number;
   totalCanceled?: number;
+  totalQuantity?: number;
+  totalCost?: number;
+  totalValue?: number;
 }
 
 export interface PageData<T> {

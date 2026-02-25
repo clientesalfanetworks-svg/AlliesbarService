@@ -86,7 +86,7 @@ export class PaginationCocktailService {
 
     if (filters.id) where.id = filters.id;
     if (filters.id_user) where.id_user = filters.id_user;
-    if (filters.name) where.name = { startsWith: filters.name, mode: 'insensitive' };
+    if (filters.name) where.name = { startsWith: filters.name };
     if (filters.category) where.category = filters.category;
     if (filters.status) where.status = filters.status;
     if (filters.isAlcoholic !== undefined) {
@@ -101,7 +101,7 @@ export class PaginationCocktailService {
     // Generic search (id or name)
     if (filters.search && filters.search.trim() !== '') {
       const s = filters.search.trim();
-      const or: any[] = [{ name: { contains: s, mode: 'insensitive' } }];
+      const or: any[] = [{ name: { contains: s } }];
       if (/^\d+$/.test(s)) {
         or.push({ id: Number(s) });
       }

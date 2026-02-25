@@ -64,10 +64,10 @@ export class PaginationSuppliersService {
 
     if (filters.id) where.id = filters.id;
     if (filters.id_user) where.id_user = filters.id_user;
-    if (filters.name) where.name = { startsWith: filters.name, mode: 'insensitive' };
-    if (filters.person_contact) where.person_contact = { startsWith: filters.person_contact, mode: 'insensitive' };
-    if (filters.city) where.city = { startsWith: filters.city, mode: 'insensitive' };
-    if (filters.country) where.country = { startsWith: filters.country, mode: 'insensitive' };
+    if (filters.name) where.name = { startsWith: filters.name };
+    if (filters.person_contact) where.person_contact = { startsWith: filters.person_contact };
+    if (filters.city) where.city = { startsWith: filters.city };
+    if (filters.country) where.country = { startsWith: filters.country };
 
     if (filters.search && filters.search.trim() !== '') {
       const s = filters.search.trim();

@@ -114,8 +114,8 @@ export class PaginationEventService {
     if (filters.search && filters.search.trim() !== '') {
       const s = filters.search.trim();
       const or: any[] = [
-        { type: { contains: s, mode: 'insensitive' } },
-        { location: { contains: s, mode: 'insensitive' } },
+        { type: { contains: s } },
+        { location: { contains: s } },
       ];
       
       // Si la búsqueda es numérica, busca también por ID exacto

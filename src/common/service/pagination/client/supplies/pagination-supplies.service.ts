@@ -73,7 +73,7 @@ export class PaginationSuppliesService {
 
     if (filters.id) where.id = filters.id;
     if (filters.id_user) where.id_user = filters.id_user;
-    if (filters.name) where.name = { startsWith: filters.name, mode: 'insensitive' };
+    if (filters.name) where.name = { startsWith: filters.name };
     if (filters.type) where.type = filters.type;
 
     // expiration date range support (expect ISO date strings in DTO)
@@ -90,7 +90,7 @@ export class PaginationSuppliesService {
     if (filters.search && filters.search.trim() !== '') {
       const s = filters.search.trim();
       const or: any[] = [
-        { name: { startsWith: s, mode: 'insensitive' } },
+        { name: { startsWith: s } },
       ];
       if (/^\d+$/.test(s)) {
         or.push({ id: Number(s) });

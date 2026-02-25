@@ -152,7 +152,7 @@ model BottleClient {
   Count                 Count[]
   configStation         BottleConfigStation[]
   DetailtCocktailBottle DetailtCocktailBottle[]
-  PhysicalInventory     PhysicalInventory[]
+  PhysicalInventoryDetail PhysicalInventoryDetail[]
 }
 
 model BottleLabel {
@@ -231,6 +231,7 @@ model TypeStation {
   actions         InventoryAction[]
   configBottles   BottleConfigStation[]
   PointSale       PointSale[]
+  PhysicalInventory PhysicalInventory[]
 }
 
 model BottleConfigStation {
@@ -378,19 +379,31 @@ model Count {
   status         StatusCount
 }
 
-// Registro de inventario físico capturado por usuarios (conteo físico)
+// Registro de inventario físico - Header/Documento
 model PhysicalInventory {
-  id         Int           @id @default(autoincrement())
-  date       DateTime      @db.Date
-  time       String
-  quantity   Float
-  id_bottle  Int
-  bottle     BottleClient  @relation(fields: [id_bottle], references: [id])
-  cost       Float?        // Costo base unitario
-  total_cost Float?        // Costo total calculado (quantity * cost)
-  id_user    Int
-  user       User          @relation(fields: [id_user], references: [id])
-  createdAt  DateTime      @default(now())
+  id          Int                       @id @default(autoincrement())
+  name        String                    // Nombre del inventario
+  date        DateTime                  @db.Date
+  time        String
+  is_baseline Boolean                   @default(false) // Marca el inventario inicial al empezar con AlliesBar
+  id_user     Int
+  user        User                      @relation(fields: [id_user], references: [id])
+  id_station  Int?
+  station     TypeStation?               @relation(fields: [id_station], references: [id])
+  createdAt   DateTime                  @default(now())
+  details     PhysicalInventoryDetail[]
+}
+
+// Registro de inventario físico - Detalle/Líneas
+model PhysicalInventoryDetail {
+  id                    Int                @id @default(autoincrement())
+  id_physical_inventory Int
+  physicalInventory     PhysicalInventory  @relation(fields: [id_physical_inventory], references: [id], onDelete: Cascade)
+  id_bottle             Int
+  bottle                BottleClient       @relation(fields: [id_bottle], references: [id])
+  quantity              Float
+  cost                  Float?             // Costo unitario
+  total_cost            Float?             // Costo total calculado (quantity * cost)
 }
 
 model Activity {

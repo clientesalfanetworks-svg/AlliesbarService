@@ -57,11 +57,6 @@ export class PhysicalInventoryService {
         throw new BadRequestException('id_user is required');
       }
 
-      // Ensure id_station is defined
-      if (!createPhysicalInventoryDto.id_station) {
-        throw new BadRequestException('id_station is required');
-      }
-
       // Validate details array
       if (!createPhysicalInventoryDto.details || createPhysicalInventoryDto.details.length === 0) {
         throw new BadRequestException('At least one detail is required');

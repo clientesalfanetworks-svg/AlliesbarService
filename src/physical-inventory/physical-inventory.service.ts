@@ -37,9 +37,9 @@ export class PhysicalInventoryService {
    */
   private generateInventoryName(date: string, isBaseline: boolean): string {
     if (isBaseline) {
-      return `Inventario Base - ${date}`;
+      return `Baseline Inventory - ${date}`;
     }
-    return `Inventario Físico - ${date}`;
+    return `Physical Inventory - ${date}`;
   }
 
   /**

@@ -463,6 +463,9 @@ export class DashboardService {
                 totalCurrentCost += categories[cat].currentCost;
             });
 
+            // Obtener análisis de PAR levels
+            const parAnalysis = await this.getParLevelAnalysis(clientId);
+
             // Formatear respuesta con los nuevos datos
             return {
                 summary: {
@@ -496,6 +499,7 @@ export class DashboardService {
                     }
                 },
                 stationInventory, // Ahora incluye lowStockCount para cada estación
+                parAnalysis // Nueva sección con análisis de PAR levels
             };
         } catch (error) {
             this.logger.error(`Error al obtener datos del dashboard: ${error.message}`, error.stack);
@@ -606,6 +610,119 @@ export class DashboardService {
                 recentSales: [],
                 salesByStation: [],
                 topSellingDrinks: []
+            };
+        }
+    }
+
+    /**
+     * Obtiene análisis de PAR levels basado en consumo histórico de los últimos 30 días
+     * Calcula stock actual, consumo promedio, días de cobertura y estado del PAR
+     * @param clientId ID del cliente para conectar a la base de datos tenant
+     */
+    async getParLevelAnalysis(clientId: number) {
+        try {
+            const tenantDb = await this.tenantPrisma.getClientDbConnection(clientId);
+
+            // Ejecutar la consulta completa con CTEs para análisis de PAR levels
+            const parAnalysis = await tenantDb.$queryRaw<Array<{
+                bottle_id: number;
+                name: string;
+                category: string;
+                stock_units: number;
+                avg_units_per_day: number;
+                par_7_units: number;
+                coverage_days_units: number | null;
+                par_status: 'BELOW_PAR' | 'ON_TRACK' | 'NO_CONSUMPTION_HISTORY';
+            }>>`
+                WITH current_stock AS (
+                    SELECT
+                        i.id_bottle AS bottle_id,
+                        COUNT(*) AS stock_units
+                    FROM Inventory i
+                    WHERE i.status IN ('NEW', 'CHECK_OUT')
+                    GROUP BY i.id_bottle
+                ),
+                finished_30d AS (
+                    SELECT
+                        i.id_bottle AS bottle_id,
+                        COUNT(*) AS finished_units_30d
+                    FROM InventoryAction ia
+                    JOIN Inventory i ON i.id = ia.id_inventory
+                    WHERE ia.action_type = 'FINISHED'
+                        AND ia.movement_date >= (CURRENT_DATE - INTERVAL 30 DAY)
+                    GROUP BY i.id_bottle
+                ),
+                rates AS (
+                    SELECT
+                        bc.id AS bottle_id,
+                        COALESCE(f30.finished_units_30d, 0) AS finished_units_30d,
+                        COALESCE(f30.finished_units_30d, 0) / 30.0 AS avg_units_per_day
+                    FROM BottleClient bc
+                    LEFT JOIN finished_30d f30 ON f30.bottle_id = bc.id
+                )
+                SELECT
+                    bc.id AS bottle_id,
+                    bc.name,
+                    bc.category,
+                    COALESCE(cs.stock_units, 0) AS stock_units,
+                    r.avg_units_per_day,
+                    r.avg_units_per_day * 7 AS par_7_units,
+                    CASE
+                        WHEN r.avg_units_per_day = 0 THEN NULL
+                        ELSE ROUND(COALESCE(cs.stock_units, 0) / r.avg_units_per_day, 1)
+                    END AS coverage_days_units,
+                    CASE
+                        WHEN r.avg_units_per_day = 0 THEN 'NO_CONSUMPTION_HISTORY'
+                        WHEN COALESCE(cs.stock_units, 0) < r.avg_units_per_day * 7 THEN 'BELOW_PAR'
+                        ELSE 'ON_TRACK'
+                    END AS par_status
+                FROM BottleClient bc
+                LEFT JOIN current_stock cs ON cs.bottle_id = bc.id
+                LEFT JOIN rates r ON r.bottle_id = bc.id
+                WHERE
+                    COALESCE(cs.stock_units, 0) > 0
+                    OR r.avg_units_per_day > 0
+                ORDER BY
+                    CASE par_status
+                        WHEN 'BELOW_PAR' THEN 1
+                        WHEN 'ON_TRACK' THEN 2
+                        ELSE 3
+                    END,
+                    CASE WHEN coverage_days_units IS NULL THEN 1 ELSE 0 END,
+                    coverage_days_units
+            `;
+
+            // Calcular resumen de PAR levels
+            const summary = {
+                totalBottles: parAnalysis.length,
+                belowPar: parAnalysis.filter(item => item.par_status === 'BELOW_PAR').length,
+                onTrack: parAnalysis.filter(item => item.par_status === 'ON_TRACK').length,
+                noHistory: parAnalysis.filter(item => item.par_status === 'NO_CONSUMPTION_HISTORY').length
+            };
+
+            return {
+                summary,
+                bottles: parAnalysis.map(item => ({
+                    bottleId: item.bottle_id,
+                    name: item.name,
+                    category: item.category,
+                    stockUnits: Number(item.stock_units),
+                    avgUnitsPerDay: Number(item.avg_units_per_day).toFixed(2),
+                    par7Units: Number(item.par_7_units).toFixed(2),
+                    coverageDays: item.coverage_days_units ? Number(item.coverage_days_units).toFixed(1) : null,
+                    parStatus: item.par_status
+                }))
+            };
+        } catch (error) {
+            this.logger.error(`Error al obtener análisis de PAR levels: ${error.message}`, error.stack);
+            return {
+                summary: {
+                    totalBottles: 0,
+                    belowPar: 0,
+                    onTrack: 0,
+                    noHistory: 0
+                },
+                bottles: []
             };
         }
     }

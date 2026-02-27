@@ -586,6 +586,9 @@ enum RoleScope {
 enum TypeBottleClient {
   SUPPLIES
   DARK_BEER
+  LIGHT_BEER
+  WINE_ROSE
+  WINE_BLANC
   RED_WINE
   TAMARIND_VODKA
   DARK

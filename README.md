@@ -1,4 +1,11 @@
-# AlliesBar Service — Backend API
+# 🍸 AlliesBar Service — Backend API
+
+![NestJS](https://img.shields.io/badge/NestJS-11.x-E0234E?style=for-the-badge&logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-6.9-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0+-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-6.x-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-20.x+-339933?style=for-the-badge&logo=node.js&logoColor=white)
 
 Sistema backend multi-tenant para la gestión de bares, inventario de botellas, punto de venta, eventos y suscripciones. Construido con **NestJS 11**, **Prisma ORM**, **MySQL/MariaDB** y arquitectura multi-tenant (una base de datos por cliente).
 
@@ -27,13 +34,13 @@ Sistema backend multi-tenant para la gestión de bares, inventario de botellas, 
 
 | Dependencia       | Versión mínima recomendada | Notas                                      |
 | ----------------- | -------------------------- | ------------------------------------------ |
-| **Node.js**       | >= 20.x                   | Testeado en v24.x. Target: ES2023          |
-| **npm**           | >= 10.x                   |                                            |
-| **MySQL/MariaDB** | >= 8.0 / 10.6             | Motor de BD principal y tenants            |
-| **Redis**         | >= 6.x                    | Requerido para colas Bull                  |
-| **TypeScript**    | ~5.7                      | Incluido como devDependency                |
-| **NestJS CLI**    | ~11.x                     | Incluido como devDependency                |
-| **Prisma CLI**    | ~6.9                      | Incluido como devDependency                |
+| ![Node.js](https://img.shields.io/badge/Node.js-339933?logo=node.js&logoColor=white) **Node.js**       | >= 20.x                   | Testeado en v24.x. Target: ES2023          |
+| ![npm](https://img.shields.io/badge/npm-CB3837?logo=npm&logoColor=white) **npm**           | >= 10.x                   |                                            |
+| ![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white) **MySQL/MariaDB** | >= 8.0 / 10.6             | Motor de BD principal y tenants            |
+| ![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white) **Redis**         | >= 6.x                    | Requerido para colas Bull                  |
+| ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) **TypeScript**    | ~5.7                      | Incluido como devDependency                |
+| ![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white) **NestJS CLI**    | ~11.x                     | Incluido como devDependency                |
+| ![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white) **Prisma CLI**    | ~6.9                      | Incluido como devDependency                |
 
 > **Python no es necesario** para este proyecto.
 
@@ -225,7 +232,9 @@ El sistema implementa una arquitectura **database-per-tenant**:
 
 ## Integraciones externas
 
-### 1. Stripe — Pagos y suscripciones
+### 1. 💳 Stripe — Pagos y suscripciones
+
+![Stripe](https://img.shields.io/badge/Stripe-008CDD?style=flat&logo=stripe&logoColor=white)
 
 | Elemento | Detalle |
 | -------- | ------- |
@@ -236,7 +245,9 @@ El sistema implementa una arquitectura **database-per-tenant**:
 | **Planes** | Monthly ($250/30 días), Yearly ($2,850/365 días — 5% descuento) |
 | **Vars de entorno** | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `FRONTEND_URL` |
 
-### 2. SMTP — Correo electrónico transaccional
+### 2. 📧 SMTP — Correo electrónico transaccional
+
+![Nodemailer](https://img.shields.io/badge/Nodemailer-0F9DCE?style=flat&logo=minutemailer&logoColor=white)
 
 | Elemento | Detalle |
 | -------- | ------- |
@@ -246,7 +257,9 @@ El sistema implementa una arquitectura **database-per-tenant**:
 | **Templates** | HTML inline en los servicios dentro de `src/mail/service/` |
 | **Vars de entorno** | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD` |
 
-### 3. AWS Lambda — Chatbot
+### 3. 🤖 AWS Lambda — Chatbot
+
+![AWS Lambda](https://img.shields.io/badge/AWS_Lambda-FF9900?style=flat&logo=awslambda&logoColor=white)
 
 | Elemento | Detalle |
 | -------- | ------- |
@@ -256,7 +269,9 @@ El sistema implementa una arquitectura **database-per-tenant**:
 | **Timeout** | 10 segundos |
 | **Autenticación** | JWT requerido — envía `client_id` al chatbot |
 
-### 4. WebAuthn — Autenticación biométrica
+### 4. 🔐 WebAuthn — Autenticación biométrica
+
+![WebAuthn](https://img.shields.io/badge/WebAuthn-3DDC84?style=flat&logo=webauthn&logoColor=white)
 
 | Elemento | Detalle |
 | -------- | ------- |
@@ -266,6 +281,9 @@ El sistema implementa una arquitectura **database-per-tenant**:
 ---
 
 ## Colas de trabajo (Bull / Redis)
+
+![Bull](https://img.shields.io/badge/Bull-DC382D?style=flat&logo=redis&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat&logo=redis&logoColor=white)
 
 El proyecto usa **Bull** con **Redis** (`localhost:6379`, configurado en `src/app.module.ts`) para procesamiento en background.
 
@@ -314,6 +332,9 @@ La verificación de suscripciones expiradas se realiza **en cada request** de au
 
 ## Autenticación y autorización
 
+![JWT](https://img.shields.io/badge/JWT-000000?style=flat&logo=jsonwebtokens&logoColor=white)
+![Passport](https://img.shields.io/badge/Passport-34E27A?style=flat&logo=passport&logoColor=white)
+
 | Aspecto | Detalle |
 | ------- | ------- |
 | **Estrategia** | JWT via `passport-jwt` (Bearer token en header `Authorization`) |
@@ -326,6 +347,8 @@ La verificación de suscripciones expiradas se realiza **en cada request** de au
 ---
 
 ## Documentación de la API (Swagger)
+
+![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=flat&logo=swagger&logoColor=black)
 
 Swagger UI disponible en **http://localhost:3000/api** una vez el servidor esté corriendo.
 
@@ -370,7 +393,7 @@ npx prisma studio --schema=./prisma/main/schema.prisma
 
 ---
 
-## Estructura del proyecto
+## 🗂️ Estructura del proyecto
 
 ```
 AlliesBarService/
@@ -434,6 +457,9 @@ AlliesBarService/
 ---
 
 ## Tests
+
+![Jest](https://img.shields.io/badge/Jest-C21325?style=flat&logo=jest&logoColor=white)
+![Supertest](https://img.shields.io/badge/Supertest-07BA82?style=flat)
 
 ```bash
 # Unitarios
